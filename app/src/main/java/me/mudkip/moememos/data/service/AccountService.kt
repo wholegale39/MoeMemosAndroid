@@ -2,7 +2,6 @@ package me.mudkip.moememos.data.service
 
 import android.content.Context
 import android.net.Uri
-import android.webkit.MimeTypeMap
 import androidx.core.net.toUri
 import com.skydoves.sandwich.getOrNull
 import com.skydoves.sandwich.getOrThrow
@@ -51,11 +50,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 import java.io.File
 import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -86,10 +81,6 @@ class AccountService @Inject constructor(
         SUPPORTED,
         TOO_LOW,
     }
-
-    private val exportDateFormatter: DateTimeFormatter = DateTimeFormatter
-        .ofPattern("yyyyMMdd-HHmmss", Locale.US)
-        .withZone(ZoneId.systemDefault())
 
     private val networkJson = Json {
         ignoreUnknownKeys = true
@@ -238,55 +229,73 @@ class AccountService @Inject constructor(
         }
     }
 
-    suspend fun exportLocalAccountZip(destinationUri: Uri) {
-        val accountKey = Account.Local().accountKey()
-        val memoDao = database.memoDao()
-        val memos = memoDao.getAllMemosForSync(accountKey)
-            .filterNot { it.isDeleted }
-            .sortedWith(compareBy({ it.date }, { it.content }))
+    /**
+     * Copies every local memo (with its attachments) into the server account [targetAccountKey] as
+     * new, unsynced memos; that account's next sync uploads them. The local memos are kept.
+     *
+     * Safe to interrupt and to run again: each copy's identifier is derived from the target account
+     * and the local memo, so memos copied by an earlier (possibly interrupted) run are skipped, even
+     * after they were uploaded. Each memo is written together with its attachments in one
+     * transaction, so a memo is either fully copied or not at all. Returns how many memos were copied.
+     */
+    suspend fun copyLocalMemosToAccount(targetAccountKey: String): Int {
+        val localKey = Account.Local().accountKey()
+        val target = accounts.first().firstOrNull { it.accountKey() == targetAccountKey }
+        require(target != null && target !is Account.Local) { "Not a server account: $targetAccountKey" }
 
-        if (memos.isEmpty()) {
-            throw IllegalStateException("No local memos to export")
+        val memoDao = database.memoDao()
+        val pending = memoDao.getAllMemosForSync(localKey)
+            .filterNot { it.isDeleted }
+            .filter { memoDao.getMemoById(transferredIdentifier(targetAccountKey, it.identifier), targetAccountKey) == null }
+        val resourcesByMemo = pending.associate { memo ->
+            memo.identifier to memoDao.getMemoResources(memo.identifier, localKey)
+        }
+        // Check every attachment first, so a missing file stops the transfer before anything is copied
+        resourcesByMemo.values.flatten().forEach { resource ->
+            if (localFileForResource(resource)?.exists() != true) {
+                throw IllegalStateException("Missing attachment file: ${resource.filename}")
+            }
         }
 
-        context.contentResolver.openOutputStream(destinationUri)?.use { output ->
-            ZipOutputStream(output).use { zip ->
-                val collisionMap = hashMapOf<String, Int>()
-                for (memo in memos) {
-                    val memoBaseName = uniqueMemoBaseName(memo.date, collisionMap)
-                    zip.putNextEntry(ZipEntry("$memoBaseName.md"))
-                    zip.write(memo.content.toByteArray(Charsets.UTF_8))
-                    zip.closeEntry()
-
-                    val resources = memoDao.getMemoResources(memo.identifier, accountKey)
-                        .sortedWith(compareBy<ResourceEntity>({ it.filename }, { it.uri }))
-                    resources.forEachIndexed { index, resource ->
-                        val sourceFile = localFileForResource(resource)
-                            ?: throw IllegalStateException("Missing resource file: ${resource.filename}")
-                        if (!sourceFile.exists()) {
-                            throw IllegalStateException("Missing resource file: ${resource.filename}")
-                        }
-                        val ext = exportFileExtension(resource, sourceFile)
-                        val attachmentName = if (ext.isBlank()) {
-                            "$memoBaseName-${index + 1}"
-                        } else {
-                            "$memoBaseName-${index + 1}.$ext"
-                        }
-                        zip.putNextEntry(ZipEntry(attachmentName))
-                        sourceFile.inputStream().use { input -> input.copyTo(zip) }
-                        zip.closeEntry()
-                    }
+        val now = Instant.now()
+        for (memo in pending) {
+            val copyIdentifier = transferredIdentifier(targetAccountKey, memo.identifier)
+            // Files first, at paths derived from the copy, so a retry after an interruption overwrites
+            // them instead of leaving a second set behind
+            val copiedResources = resourcesByMemo.getValue(memo.identifier).map { resource ->
+                val copyResourceIdentifier = transferredIdentifier(targetAccountKey, resource.identifier)
+                val uri = localFileForResource(resource)!!.inputStream().use { input ->
+                    fileStorage.saveFile(targetAccountKey, input, copyResourceIdentifier + "_" + resource.filename)
                 }
+                resource.copy(
+                    identifier = copyResourceIdentifier,
+                    remoteId = null,
+                    accountKey = targetAccountKey,
+                    uri = uri.toString(),
+                    localUri = uri.toString(),
+                    memoId = copyIdentifier
+                )
             }
-        } ?: throw IllegalStateException("Unable to open export destination")
+            database.withTransaction {
+                memoDao.insertMemo(
+                    memo.copy(
+                        identifier = copyIdentifier,
+                        remoteId = null,
+                        accountKey = targetAccountKey,
+                        needsSync = true,
+                        isDeleted = false,
+                        lastModified = now,
+                        lastSyncedAt = null
+                    )
+                )
+                copiedResources.forEach { memoDao.insertResource(it) }
+            }
+        }
+        return pending.size
     }
 
-    private fun uniqueMemoBaseName(date: Instant, collisionMap: MutableMap<String, Int>): String {
-        val base = exportDateFormatter.format(date)
-        val count = collisionMap[base] ?: 0
-        collisionMap[base] = count + 1
-        return if (count == 0) base else "${base}_$count"
-    }
+    private fun transferredIdentifier(targetAccountKey: String, localIdentifier: String): String =
+        UUID.nameUUIDFromBytes("transfer:$targetAccountKey:$localIdentifier".toByteArray()).toString()
 
     private fun localFileForResource(resource: ResourceEntity): File? {
         val uri = (resource.localUri ?: resource.uri).toUri()
@@ -295,19 +304,6 @@ class AccountService @Inject constructor(
         }
         val path = uri.path ?: return null
         return File(path)
-    }
-
-    private fun exportFileExtension(resource: ResourceEntity, sourceFile: File): String {
-        val filenameExt = resource.filename.substringAfterLast('.', "")
-        if (filenameExt.isNotBlank()) {
-            return filenameExt.lowercase(Locale.US)
-        }
-        val sourceExt = sourceFile.extension
-        if (sourceExt.isNotBlank()) {
-            return sourceExt.lowercase(Locale.US)
-        }
-        val fromMime = resource.mimeType?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
-        return fromMime?.lowercase(Locale.US) ?: ""
     }
 
     private suspend fun purgeAccountData(accountKey: String) {

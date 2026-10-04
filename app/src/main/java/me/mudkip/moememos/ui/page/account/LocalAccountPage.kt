@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.Card
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -26,8 +27,10 @@ import me.mudkip.moememos.ext.string
 fun LocalAccountPage(
     innerPadding: PaddingValues,
     showSwitchAccountButton: Boolean,
+    backupInProgress: Boolean,
     onSwitchAccount: () -> Unit,
-    onExportLocalAccount: () -> Unit
+    onExportLocalAccount: () -> Unit,
+    onImportLocalAccount: () -> Unit,
 ) {
     LazyColumn(contentPadding = innerPadding) {
         item {
@@ -70,6 +73,7 @@ fun LocalAccountPage(
             item {
                 FilledTonalButton(
                     onClick = onSwitchAccount,
+                    enabled = !backupInProgress,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 10.dp),
@@ -83,12 +87,37 @@ fun LocalAccountPage(
         item {
             FilledTonalButton(
                 onClick = onExportLocalAccount,
+                enabled = !backupInProgress,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp),
+                    .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 10.dp),
                 contentPadding = PaddingValues(10.dp)
             ) {
                 Text(R.string.export_local_account.string)
+            }
+        }
+
+        item {
+            FilledTonalButton(
+                onClick = onImportLocalAccount,
+                enabled = !backupInProgress,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(10.dp),
+            ) { Text(R.string.import_local_account.string) }
+            Text(
+                R.string.local_backup_description.string,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.outline,
+            )
+        }
+
+        if (backupInProgress) {
+            item {
+                Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text(R.string.local_backup_processing.string, modifier = Modifier.padding(top = 8.dp))
+                }
             }
         }
     }
