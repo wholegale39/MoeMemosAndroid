@@ -20,13 +20,13 @@ import retrofit2.http.Query
 import java.time.Instant
 
 interface MemosV1Api {
-    @GET("api/auth/me")
+    @GET("api/v1/auth/me")
     suspend fun getCurrentUser(): ApiResponse<GetCurrentUserResponse>
 
-    @GET("api/users/{id}/settings/GENERAL")
+    @GET("api/v1/users/{id}/settings/GENERAL")
     suspend fun getUserSetting(@Path("id") userId: String): ApiResponse<MemosV1UserSetting>
 
-    @GET("api/memos")
+    @GET("api/v1/memos")
     suspend fun listMemos(
         @Query("pageSize") pageSize: Int,
         @Query("pageToken") pageToken: String? = null,
@@ -34,37 +34,37 @@ interface MemosV1Api {
         @Query("filter") filter: String? = null,
     ): ApiResponse<ListMemosResponse>
 
-    @POST("api/memos")
+    @POST("api/v1/memos")
     suspend fun createMemo(@Body body: MemosV1CreateMemoRequest): ApiResponse<MemosV1Memo>
 
-    @PATCH("api/memos/{id}")
+    @PATCH("api/v1/memos/{id}")
     suspend fun updateMemo(@Path("id") memoId: String, @Body body: UpdateMemoRequest): ApiResponse<MemosV1Memo>
 
-    @DELETE("api/memos/{id}")
+    @DELETE("api/v1/memos/{id}")
     suspend fun deleteMemo(@Path("id") memoId: String): ApiResponse<Unit>
 
-    @GET("api/attachments")
+    @GET("api/v1/attachments")
     suspend fun listResources(): ApiResponse<ListResourceResponse>
 
-    @POST("api/attachments")
+    @POST("api/v1/attachments")
     suspend fun createResource(@Body body: RequestBody): ApiResponse<MemosV1Resource>
 
-    @DELETE("api/attachments/{id}")
+    @DELETE("api/v1/attachments/{id}")
     suspend fun deleteResource(@Path("id") resourceId: String): ApiResponse<Unit>
 
-    @GET("api/instance/profile")
+    @GET("api/v1/instance/profile")
     suspend fun getProfile(): ApiResponse<MemosProfile>
 
-    @GET("api/users/{id}")
+    @GET("api/v1/users/{id}")
     suspend fun getUser(@Path("id") userId: String): ApiResponse<MemosV1User>
 
-    @GET("api/users/{id}:getStats")
+    @GET("api/v1/users/{id}:getStats")
     suspend fun getUserStats(@Path("id") userId: String): ApiResponse<MemosV1Stats>
 
-    @GET("api/memos/{id}/relations")
+    @GET("api/v1/memos/{id}/relations")
     suspend fun listMemoRelations(@Path("id") id: String): ApiResponse<ListMemoRelationsResponse>
 
-    @PATCH("api/memos/{id}/relations")
+    @PATCH("api/v1/memos/{id}/relations")
     suspend fun setMemoRelations(
         @Path("id") id: String,
         @Body body: SetMemoRelationsRequest
@@ -262,5 +262,7 @@ enum class MemosV1State {
 
 @Serializable
 data class MemosV1Stats(
-    val tagCount: Map<String, Int>,
+    // Memos 0.27–0.31 return `tagCount`; 26.10+ renamed it to `tagCounts`.
+    val tagCount: Map<String, Int>? = null,
+    val tagCounts: Map<String, Int>? = null,
 )

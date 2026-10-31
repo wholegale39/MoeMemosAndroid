@@ -9,14 +9,18 @@ object MemosVersionSupport {
     const val MEMOS_V0_MIN_VERSION_NAME = "0.21.0"
 
     /**
-     * Memos 26.0.0 dropped the `/api/v1` prefix and the `memos.api.v1` proto
-     * package, so this client speaks only the unversioned API. Older 0.2x/0.3x
-     * servers are rejected by the version check instead of failing at runtime.
+     * Memos 0.27.0 introduced the v1 API. Memos 26.10.0 then switched to calendar
+     * versioning (YY.MM.N) and moved `/api/v1/...` to `/api/...`. Both eras are
+     * served by the same client: MemosApiPathInterceptor probes each server once
+     * and rewrites the paths, so the version policy only needs a lower bound.
      */
-    const val MEMOS_V1_MIN_VERSION_NAME = "26.0.0"
+    const val MEMOS_V1_MIN_VERSION_NAME = "0.27.0"
 
     val MEMOS_V0_MIN_VERSION = SemVer(0, 21, 0)
-    val MEMOS_V1_MIN_VERSION = SemVer(26, 0, 0)
+    val MEMOS_V1_MIN_VERSION = SemVer(0, 27, 0)
+
+    // First calendar-versioned release; kept for reference and diagnostics.
+    val MEMOS_CALVER_MIN_VERSION = SemVer(26, 10, 0)
 
     fun supportedVersionsMessage(context: Context): String {
         return context.getString(

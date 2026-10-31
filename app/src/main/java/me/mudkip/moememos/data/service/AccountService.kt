@@ -20,6 +20,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import me.mudkip.moememos.R
 import me.mudkip.moememos.data.api.MemosV0Api
+import me.mudkip.moememos.data.api.MemosApiPathInterceptor
 import me.mudkip.moememos.data.api.MemosV1Api
 import me.mudkip.moememos.data.constant.MemosVersionSupport
 import me.mudkip.moememos.data.constant.MemosVersionSupport.MEMOS_CANARY_VERSION_NAME
@@ -359,6 +360,9 @@ class AccountService @Inject constructor(
     fun createMemosV1Client(host: String, accessToken: String?): Pair<OkHttpClient, MemosV1Api> {
         val effectiveToken = accessToken?.trim()
         val client = okHttpClient.newBuilder().apply {
+            // Runs first: rewrites `api/v1/...` to `api/...` when the server speaks
+            // the calendar-versioned (26.10+) API.
+            addInterceptor(MemosApiPathInterceptor(host))
             if (!effectiveToken.isNullOrBlank()) {
                 // Attach access token as an application interceptor so the Authorization
                 // header is present from the very start of the interceptor chain.
@@ -546,8 +550,9 @@ class AccountService @Inject constructor(
                     versionName.equals(MEMOS_CANARY_VERSION_NAME, ignoreCase = true) -> VersionPolicy.SUPPORTED
                     version == null -> VersionPolicy.TOO_LOW
                     version < MEMOS_V1_MIN_VERSION -> VersionPolicy.TOO_LOW
-                    // No upper bound check: V1 API is stable and forward-compatible.
-                    // New Memos releases should work without forcing an app update.
+                    // No upper bound: both the semver (0.27-0.31) and calendar
+                    // (26.10+) API eras are served by the same client, and newer
+                    // releases should not force an app update.
                     else -> VersionPolicy.SUPPORTED
                 }
             }
