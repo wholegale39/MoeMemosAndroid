@@ -215,7 +215,10 @@ data class MemosV1Memo(
     val pinned: Boolean? = null,
     val attachments: List<MemosV1Resource>? = null,
     val tags: List<String>? = null,
-    val relations: List<MemoRelationDto>? = null
+    val relations: List<MemoRelationDto>? = null,
+    // 26.11+ exposes `parent` on memo comments. Comments now come back from
+    // ListMemos, so the repository filters them out by this field.
+    val parent: String? = null,
 )
 
 @Serializable
