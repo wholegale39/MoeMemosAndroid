@@ -142,4 +142,12 @@
     <string name="app_lock_unavailable_short">此设备上的系统验证不可用。</string>
     <string name="unlock">解锁</string>
     <string name="open_system_security_settings">打开系统安全设置</string>
+
+    <!-- 悬浮速记 Quick memo overlay -->
+    <string name="quick_memo">速记</string>
+    <string name="quick_memo_placeholder">记录此刻的想法…</string>
+    <string name="quick_memo_saved">已保存到 Memos</string>
+    <string name="quick_memo_save_failed">保存失败</string>
+    <string name="quick_memo_sign_in_prompt">请先在 Moe Memos 中登录或添加账号，才能使用速记。</string>
+    <string name="quick_memo_open_app">打开 Moe Memos</string>
 </resources>
