@@ -238,13 +238,13 @@ private object ShareCardRenderer {
 
     private const val MIN_CARD_HEIGHT = 620f
 
-    private const val OUTER_BG = 0xFFF3EEE5.toInt()
+    private const val OUTER_BG = 0xFFF5F5F5.toInt()
     private const val CARD_BG = 0xFFFFFFFF.toInt()
-    private const val INK = 0xFF24211D.toInt()
-    private const val MUTED = 0xFFB0A493.toInt()
-    private const val ACCENT = 0xFFE8590C.toInt()
-    private const val RULE = 0xFFF0E8DC.toInt()
-    private const val SHADOW = 0x1A3A2E1E
+    private const val INK = 0xFF11181D.toInt()
+    private const val MUTED = 0xFF9D9D9D.toInt()
+    private const val ACCENT = 0xFF30CF79.toInt()
+    private const val RULE = 0xFFEBEBEB.toInt()
+    private const val SHADOW = 0x14000000
 
     fun render(date: Instant, body: String): Bitmap {
         val cardWidth = WIDTH - MARGIN * 2
