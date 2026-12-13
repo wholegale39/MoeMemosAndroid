@@ -59,9 +59,9 @@ fun InputVideo(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
-    val thumbnail by produceState<Bitmap?>(initialValue = null, resource.localUri, resource.uri) {
+    val thumbnail by produceState<Bitmap?>(initialValue = null, resource.localUri) {
         value = withContext(Dispatchers.IO) {
-            firstFrame(context, resource.localUri ?: resource.uri)
+            firstFrame(context, resource.localUri)
         }
     }
 
@@ -115,12 +115,12 @@ fun InputVideo(
     }
 }
 
-private fun firstFrame(context: Context, uri: Uri?): Bitmap? {
-    if (uri == null) return null
+private fun firstFrame(context: Context, localUri: String?): Bitmap? {
+    if (localUri.isNullOrBlank()) return null
     return runCatching {
         val retriever = MediaMetadataRetriever()
         try {
-            retriever.setDataSource(context, uri)
+            retriever.setDataSource(context, Uri.parse(localUri))
             retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
         } finally {
             runCatching { retriever.release() }
@@ -129,9 +129,13 @@ private fun firstFrame(context: Context, uri: Uri?): Bitmap? {
 }
 
 private fun playVideo(context: Context, resource: ResourceEntity) {
-    val uri = resource.localUri ?: return
+    val target = resource.localUri ?: resource.uri
+    if (target.isBlank()) return
     val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(uri, resource.mimeType?.takeIf { it.startsWith("video/") } ?: "video/*")
+        setDataAndType(
+            Uri.parse(target),
+            resource.mimeType?.takeIf { it.startsWith("video/") } ?: "video/*"
+        )
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     runCatching { context.startActivity(intent) }

@@ -35,7 +35,9 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.launch
@@ -112,6 +114,7 @@ fun MemoShareCardDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val layoutDirection = LocalLayoutDirection.current
     val scope = rememberCoroutineScope()
     val graphicsLayer = rememberGraphicsLayer()
     var hideTags by remember { mutableStateOf(false) }
@@ -131,7 +134,11 @@ fun MemoShareCardDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .drawWithContent {
-                            graphicsLayer.record {
+                            graphicsLayer.record(
+                                density = this,
+                                layoutDirection = layoutDirection,
+                                size = IntSize(size.width.toInt(), size.height.toInt())
+                            ) {
                                 this@drawWithContent.drawContent()
                             }
                             drawLayer(graphicsLayer)
