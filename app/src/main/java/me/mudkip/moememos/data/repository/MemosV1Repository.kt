@@ -8,6 +8,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import me.mudkip.moememos.data.api.MemosV1Api
+import me.mudkip.moememos.data.api.MemoRefDto
+import me.mudkip.moememos.data.api.MemoRelationDto
 import me.mudkip.moememos.data.api.MemosV1CreateMemoRequest
 import me.mudkip.moememos.data.api.MemosV1Memo
 import me.mudkip.moememos.data.api.MemosV1Resource
@@ -28,6 +30,12 @@ import okhttp3.MediaType
 import java.time.Instant
 
 private const val PAGE_SIZE = 200
+
+/** The only relation type `SetMemoRelations` accepts since Memos 0.31. */
+private const val RELATION_TYPE_REFERENCE = "REFERENCE"
+
+private fun asResourceName(name: String): String =
+    if (name.startsWith("memos/")) name else "memos/$name"
 
 class MemosV1Repository(
     private val memosApi: MemosV1Api,
@@ -56,14 +64,23 @@ class MemosV1Repository(
             tags = emptyList(),
             archived = memo.state == MemosV1State.ARCHIVED,
             updatedAt = memo.updateTime,
-            relations = memo.relations?.mapNotNull { dto ->
-                val name = dto.relatedName() ?: return@mapNotNull null
-                MemoRelation(
-                    relatedMemoName = name,
-                    type = relationTypeFromString(dto.type),
-                    memo = dto.memo?.let { convertMemo(it) }
-                )
-            } ?: emptyList()
+            relations = memo.relations?.mapNotNull { dto -> convertRelation(dto) } ?: emptyList()
+        )
+    }
+
+    /**
+     * Maps a relation DTO to the app model.
+     *
+     * Memos 26.x returns `MemoRef{name, snippet}` instead of a full memo, so the
+     * related memo object is no longer available here; consumers resolve it from
+     * the local store by [MemoRelation.relatedMemoName].
+     */
+    private fun convertRelation(dto: MemoRelationDto): MemoRelation? {
+        val name = dto.relatedName() ?: return null
+        return MemoRelation(
+            relatedMemoName = name,
+            type = relationTypeFromString(dto.type),
+            memo = null
         )
     }
 
@@ -206,22 +223,25 @@ class MemosV1Repository(
 
     override suspend fun getRelations(remoteId: String): ApiResponse<List<MemoRelation>> {
         return memosApi.listMemoRelations(getId(remoteId)).mapSuccess {
-            this.relations.mapNotNull { dto ->
-                val name = dto.relatedName() ?: return@mapNotNull null
-                MemoRelation(
-                    relatedMemoName = name,
-                    type = relationTypeFromString(dto.type),
-                    memo = dto.memo?.let { convertMemo(it) }
-                )
-            }
+            this.relations.mapNotNull { dto -> convertRelation(dto) }
         }
     }
 
     override suspend fun setRelations(remoteId: String, relations: List<MemoRelation>): ApiResponse<Unit> {
+        val mine = "memos/${getId(remoteId)}"
         val body = SetMemoRelationsRequest(
-            relations = relations.map {
-                SetMemoRelationItem(memo = it.relatedMemoName, type = relationTypeToString(it.type))
-            }
+            name = mine,
+            relations = relations
+                // 26.x rejects anything but REFERENCE here: comments became
+                // memos with a `parent`, not relations.
+                .filter { it.type == RelationType.REFERENCE }
+                .map { relation ->
+                    SetMemoRelationItem(
+                        memo = MemoRefDto(name = mine),
+                        relatedMemo = MemoRefDto(name = asResourceName(relation.relatedMemoName)),
+                        type = RELATION_TYPE_REFERENCE
+                    )
+                }
         )
         return memosApi.setMemoRelations(getId(remoteId), body).mapSuccess { Unit }
     }
