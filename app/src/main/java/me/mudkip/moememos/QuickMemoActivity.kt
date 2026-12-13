@@ -373,7 +373,6 @@ private fun QuickMemoCard(
                                     properties = PopupProperties(focusable = false),
                                 ) {
                                     MemoVisibility.entries
-                                        .filter { it != MemoVisibility.SPACE }
                                         .forEach { visibility ->
                                             DropdownMenuItem(
                                                 text = { Text(stringResource(visibility.titleResource)) },

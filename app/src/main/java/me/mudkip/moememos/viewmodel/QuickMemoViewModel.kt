@@ -125,8 +125,6 @@ class QuickMemoViewModel @Inject constructor(
                 val showVisibilitySelector = account !is Account.Local
                 val isMultiAccount = runCatching { accountService.accounts.first().size > 1 }.getOrDefault(false)
                 val defaultVisibility = account.toUser().defaultVisibility
-                    .takeIf { it != MemoVisibility.SPACE }
-                    ?: MemoVisibility.PRIVATE
                 val userSelectedVisibility = savedStateHandle.get<Boolean>(KEY_VISIBILITY_USER_SET) == true
 
                 if (!userSelectedVisibility) {

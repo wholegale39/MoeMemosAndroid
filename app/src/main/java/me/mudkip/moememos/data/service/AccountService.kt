@@ -3,6 +3,7 @@ package me.mudkip.moememos.data.service
 import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
+import androidx.room.withTransaction
 import com.skydoves.sandwich.getOrNull
 import com.skydoves.sandwich.getOrThrow
 import com.skydoves.sandwich.retrofit.adapters.ApiResponseCallAdapterFactory
