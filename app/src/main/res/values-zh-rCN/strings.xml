@@ -39,6 +39,7 @@
     <string name="close">关闭</string>
     <string name="add_task">添加任务</string>
     <string name="add_image">添加图片</string>
+    <string name="add_video">添加视频</string>
     <string name="take_photo">拍照</string>
     <string name="voice_input">语音输入</string>
     <string name="voice_input_listening">正在聆听…</string>

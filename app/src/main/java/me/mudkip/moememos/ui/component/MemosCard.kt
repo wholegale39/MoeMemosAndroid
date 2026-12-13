@@ -3,7 +3,6 @@ package me.mudkip.moememos.ui.component
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.text.format.DateUtils
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -62,6 +61,7 @@ import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.page.common.RouteName
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
+import me.mudkip.moememos.util.MemoTime
 
 @Composable
 fun MemosCard(
@@ -124,11 +124,7 @@ fun MemosCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    DateUtils.getRelativeTimeSpanString(
-                        memo.date.toEpochMilli(),
-                        System.currentTimeMillis(),
-                        DateUtils.SECOND_IN_MILLIS
-                    ).toString(),
+                    MemoTime.short(memo.date),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
                 )

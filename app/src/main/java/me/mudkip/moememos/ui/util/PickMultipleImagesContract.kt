@@ -8,14 +8,22 @@ import android.os.Build
 import android.provider.MediaStore
 import androidx.activity.result.contract.ActivityResultContract
 
+/**
+ * Picks several images or videos.
+ *
+ * [mimeType] narrows the picker to `image/*` or `video/*`; on Android 13+ this maps to the
+ * system photo picker, which also understands video, and on older devices it falls back to
+ * `ACTION_OPEN_DOCUMENT` with the matching type.
+ */
 class PickMultipleImagesContract(
     private val requestedLimit: Int,
+    private val mimeType: String = "image/*",
 ) : ActivityResultContract<Unit, List<Uri>>() {
 
     override fun createIntent(context: Context, input: Unit): Intent {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             Intent(MediaStore.ACTION_PICK_IMAGES).apply {
-                type = "image/*"
+                type = mimeType
                 putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, resolvedPickImagesLimit())
             }
         } else {

@@ -55,6 +55,7 @@ import me.mudkip.moememos.viewmodel.LocalUserState
 import me.mudkip.moememos.viewmodel.MemoInputViewModel
 
 private const val MaxSelectableImages = 100
+private const val MaxSelectableVideos = 9
 
 @Composable
 fun MemoInputPage(
@@ -243,6 +244,14 @@ fun MemoInputPage(
         }
     }
 
+    val pickVideos = rememberLauncherForActivityResult(
+        PickMultipleImagesContract(MaxSelectableVideos, "video/*")
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            uploadImages(uris)
+        }
+    }
+
     val takePhoto = rememberLauncherForActivityResult(TakePicture()) { success ->
         if (success) {
             photoImageUri?.let { uploadImage(it) }
@@ -294,6 +303,9 @@ fun MemoInputPage(
                 },
                 onPickImage = {
                     pickImages.launch(Unit)
+                },
+                onPickVideo = {
+                    pickVideos.launch(Unit)
                 },
                 onPickAttachment = {
                     pickAttachment.launch(arrayOf("*/*"))

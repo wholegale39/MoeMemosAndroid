@@ -1,6 +1,7 @@
 package me.mudkip.moememos.data.repository
 
 import android.net.Uri
+import android.util.Log
 import androidx.core.net.toUri
 import com.skydoves.sandwich.ApiResponse
 import com.skydoves.sandwich.StatusCode
@@ -365,6 +366,22 @@ class SyncingRepository(
                 memoId = memoIdentifier
             )
             memoDao.insertResource(resource)
+
+            // Upload eagerly instead of deferring to the background queue: a failed
+            // attachment upload used to be swallowed by the sync worker, which left the
+            // user with a memo that never reached the server and no visible reason.
+            val uploaded = runCatching { uploadResourceOrThrow(resource, null) }
+            uploaded.exceptionOrNull()?.let { error ->
+                Log.e(TAG, "attachment upload failed: $filename (${type ?: "unknown type"})", error)
+                return ApiResponse.Failure.Exception(
+                    IllegalStateException(error.message ?: "Attachment upload failed", error)
+                )
+            }
+            val synced = uploaded.getOrNull() ?: resource
+            if (synced.remoteId != null) {
+                memoDao.insertResource(synced)
+            }
+
             if (!memoIdentifier.isNullOrBlank()) {
                 memoDao.getMemoById(memoIdentifier, accountKey)?.let { memo ->
                     memoDao.insertMemo(
@@ -375,12 +392,11 @@ class SyncingRepository(
                     )
                 }
                 enqueuePushMemo(memoIdentifier)
-            } else {
-                enqueuePushResource(resource.identifier)
             }
             refreshUnsyncedCount()
-            ApiResponse.Success(resource)
+            ApiResponse.Success(synced)
         } catch (e: Exception) {
+            Log.e(TAG, "attachment could not be stored locally: $filename", e)
             ApiResponse.Failure.Exception(e)
         }
     }
@@ -799,19 +815,31 @@ class SyncingRepository(
         resource: ResourceEntity,
         memoRemoteId: String?
     ): ResourceEntity? {
+        return runCatching { uploadResourceOrThrow(resource, memoRemoteId) }
+            .onFailure { Log.e(TAG, "attachment upload failed: ${resource.filename}", it) }
+            .getOrNull()
+    }
+
+    /**
+     * Uploads one local attachment, throwing a descriptive error instead of returning
+     * null so callers can show the user what actually went wrong.
+     */
+    private suspend fun uploadResourceOrThrow(
+        resource: ResourceEntity,
+        memoRemoteId: String?
+    ): ResourceEntity {
         if (resource.remoteId != null) {
             return resource
         }
 
-        val uri = (resource.localUri ?: resource.uri).toUri()
-        if (uri.scheme != "file") {
-            return null
+        val raw = resource.localUri ?: resource.uri
+        val uri = raw.toUri()
+        val file = if (uri.scheme == "file") uri.path?.let { File(it) } else null
+        if (file == null) {
+            throw IllegalStateException("附件地址不是本地文件：$raw")
         }
-
-        val path = uri.path ?: return null
-        val file = File(path)
         if (!file.exists()) {
-            return null
+            throw IllegalStateException("附件文件已丢失：${file.absolutePath}")
         }
 
         val uploaded = remoteRepository.createResource(
@@ -822,7 +850,10 @@ class SyncingRepository(
             memoRemoteId = memoRemoteId
         )
 
-        val remoteResource = uploaded.getOrNull() ?: return null
+        val remoteResource = uploaded.getOrNull()
+            ?: throw IllegalStateException(
+                "附件上传被服务端拒绝：${resource.filename}"
+            )
         val synced = resource.copy(
             remoteId = remoteResourceId(remoteResource),
             uri = remoteResource.uri,
@@ -1069,6 +1100,7 @@ class SyncingRepository(
         private const val ATTACHMENT_UPLOAD_FAILED_MESSAGE =
             "Failed to upload one or more attachments during sync"
         private const val TRASH_RETENTION_DAYS = 30L
+        private const val TAG = "SyncingRepository"
     }
 
 }

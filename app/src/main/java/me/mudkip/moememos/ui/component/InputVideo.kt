@@ -38,11 +38,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.zIndex
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.mudkip.moememos.R
 import me.mudkip.moememos.data.local.entity.ResourceEntity
+import me.mudkip.moememos.MoeMemosFileProvider
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.viewmodel.MemoInputViewModel
 
@@ -131,11 +133,21 @@ private fun firstFrame(context: Context, localUri: String?): Bitmap? {
 private fun playVideo(context: Context, resource: ResourceEntity) {
     val target = resource.localUri ?: resource.uri
     if (target.isBlank()) return
+    val mime = resource.mimeType?.takeIf { it.startsWith("video/") } ?: "video/*"
+    // file:// URIs cannot be handed to another app on API 24+, so route local media
+    // through our FileProvider instead of letting the intent silently die.
+    val playable = runCatching {
+        val uri = Uri.parse(target)
+        if (uri.scheme == "file") {
+            val file = uri.path?.let { File(it) }
+            if (file != null && file.exists()) {
+                MoeMemosFileProvider.getFileUri(context, file)
+            } else null
+        } else uri
+    }.getOrNull() ?: return
+
     val intent = Intent(Intent.ACTION_VIEW).apply {
-        setDataAndType(
-            Uri.parse(target),
-            resource.mimeType?.takeIf { it.startsWith("video/") } ?: "video/*"
-        )
+        setDataAndType(playable, mime)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     runCatching { context.startActivity(intent) }

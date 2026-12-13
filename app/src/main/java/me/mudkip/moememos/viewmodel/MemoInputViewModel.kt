@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.util.Log
 import android.webkit.MimeTypeMap
 import androidx.compose.runtime.mutableStateListOf
 import androidx.lifecycle.AndroidViewModel
@@ -72,17 +73,27 @@ class MemoInputViewModel @Inject constructor(
 
     suspend fun upload(uri: Uri, memoIdentifier: String?): ApiResponse<ResourceEntity> = withContext(Dispatchers.IO) {
         try {
+            val displayName = queryDisplayName(uri)
+            val extension = displayName?.substringAfterLast('.', "")?.takeIf { it.isNotBlank() }
             val mimeType = context.contentResolver.getType(uri)
-            val extension = mimeType?.let { MimeTypeMap.getSingleton().getExtensionFromMimeType(it) }
-            val filename = queryDisplayName(uri)
-                ?: ("attachment_${UUID.randomUUID()}" + if (extension.isNullOrBlank()) "" else ".$extension")
+                ?: extension?.let { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.lowercase()) }
+                ?: "application/octet-stream"
+            val filename = displayName
+                ?: ("attachment_${UUID.randomUUID()}" +
+                    (MimeTypeMap.getSingleton().getExtensionFromMimeType(mimeType)?.let { ".$it" } ?: ""))
+
+            val size = runCatching {
+                context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }
+            }.getOrNull() ?: -1L
+            Log.e(TAG, "picked attachment: name=$filename mime=$mimeType size=${size / 1024}KB uri=$uri")
 
             memoService.getRepository()
-                .createResource(filename, mimeType?.toMediaTypeOrNull(), uri, memoIdentifier)
+                .createResource(filename, mimeType.toMediaTypeOrNull(), uri, memoIdentifier)
                 .suspendOnSuccess {
                     uploadResources.add(data)
                 }
         } catch (e: Exception) {
+            Log.e(TAG, "attachment upload crashed for $uri", e)
             ApiResponse.Failure.Exception(e)
         }
     }
@@ -103,6 +114,10 @@ class MemoInputViewModel @Inject constructor(
         } catch (_: Exception) {
             null
         }
+    }
+
+    companion object {
+        private const val TAG = "MemoInput"
     }
 
     fun deleteResource(resourceIdentifier: String) = viewModelScope.launch {
