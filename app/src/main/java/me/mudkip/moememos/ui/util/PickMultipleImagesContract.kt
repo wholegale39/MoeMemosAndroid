@@ -11,9 +11,13 @@ import androidx.activity.result.contract.ActivityResultContract
 /**
  * Picks several images or videos.
  *
- * [mimeType] narrows the picker to `image/*` or `video/*`; on Android 13+ this maps to the
+ * [mimeType] narrows the picker to images or to videos; on Android 13+ this maps to the
  * system photo picker, which also understands video, and on older devices it falls back to
- * `ACTION_OPEN_DOCUMENT` with the matching type.
+ * ACTION_OPEN_DOCUMENT with the matching type.
+ *
+ * Do not write media MIME types with a glob star inside a Kotlin block comment: Kotlin
+ * nests block comments, so the two-character sequence glob-star plus slash opens a nested
+ * comment and swallows the rest of the file.
  */
 class PickMultipleImagesContract(
     private val requestedLimit: Int,
