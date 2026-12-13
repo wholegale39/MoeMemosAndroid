@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -21,6 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ShapeDefaults
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -29,18 +34,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import me.mudkip.moememos.R
+import me.mudkip.moememos.data.service.AiSettingsStorage
+import me.mudkip.moememos.data.service.MemoAiService
 import me.mudkip.moememos.ext.popBackStackIfLifecycleIsResumed
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ui.page.common.RouteName
@@ -81,11 +91,62 @@ fun SearchPage(navController: NavHostController) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val focusRequester = remember { FocusRequester() }
 
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val aiStorage = remember { AiSettingsStorage(context) }
+    val aiService = remember { MemoAiService() }
+    val snackbarHostState = remember { SnackbarHostState() }
+    var aiLoading by remember { mutableStateOf(false) }
+
+    fun runAiSearch() {
+        val query = searchText.text.trim()
+        if (query.isBlank() || aiLoading) return
+        aiLoading = true
+        scope.launch {
+            val settings = aiStorage.get()
+            if (!settings.isEnabled) {
+                aiLoading = false
+                snackbarHostState.showSnackbar(R.string.ai_not_configured.string)
+                return@launch
+            }
+            runCatching { aiService.planSearch(settings, query, memosViewModel.tags) }
+                .onSuccess { plan ->
+                    searchText = TextFieldValue(plan.keywords.joinToString(" "))
+                    selectedTag = plan.tag?.takeIf { tag -> tag in memosViewModel.tags }
+                    plan.days?.let { days ->
+                        timeRange = when {
+                            days <= 7 -> 1
+                            days <= 31 -> 2
+                            days <= 366 -> 3
+                            else -> 0
+                        }
+                    }
+                    typeFilterIndex = when (plan.type) {
+                        "image" -> 1
+                        "link" -> 2
+                        "attachment" -> 3
+                        "untagged" -> 4
+                        else -> 0
+                    }
+                    snackbarHostState.showSnackbar(
+                        context.getString(R.string.find_ai_understanding, plan.explanation)
+                    )
+                }
+                .onFailure {
+                    snackbarHostState.showSnackbar(
+                        it.message ?: context.getString(R.string.ai_failed)
+                    )
+                }
+            aiLoading = false
+        }
+    }
+
     LaunchedEffect(Unit) {
         memosViewModel.loadTags()
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -105,6 +166,21 @@ fun SearchPage(navController: NavHostController) {
                                     Icons.AutoMirrored.Outlined.ArrowBack,
                                     contentDescription = R.string.back.string
                                 )
+                            }
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { runAiSearch() }, enabled = !aiLoading) {
+                                if (aiLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        Icons.Outlined.AutoAwesome,
+                                        contentDescription = R.string.find_with_ai.string
+                                    )
+                                }
                             }
                         }
                     )

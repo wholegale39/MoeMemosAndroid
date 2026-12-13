@@ -162,4 +162,25 @@
     <string name="quick_memo_save_failed">保存失败</string>
     <string name="quick_memo_sign_in_prompt">请先在 Moe Memos 中登录或添加账号，才能使用速记。</string>
     <string name="quick_memo_open_app">打开 Moe Memos</string>
+    <string name="share_card">分享卡片</string>
+    <string name="share_card_hide_tags">隐藏标签</string>
+    <string name="share_card_share">分享</string>
+    <string name="share_card_failed">卡片生成失败</string>
+    <string name="share_card_watermark">Moe Memos</string>
+    <string name="ai_insight">看见背后</string>
+    <string name="ai_insight_title">这条笔记的背后</string>
+    <string name="ai_related">发现联系</string>
+    <string name="ai_related_title">相关笔记</string>
+    <string name="ai_related_empty">这次没找到有关联的笔记。</string>
+    <string name="ai_not_configured">还没配置 AI，请到「设置 → AI 设置」里填一下。</string>
+    <string name="ai_thinking">正在想…</string>
+    <string name="ai_failed">AI 调用失败</string>
+    <string name="find_with_ai">让 AI 找</string>
+    <string name="find_ai_understanding">我理解成：%1$s</string>
+    <string name="echo_of_yesterday">昨日回声</string>
+    <string name="echo_then">那时</string>
+    <string name="echo_now">现在</string>
+    <string name="preview">预览</string>
+    <string name="echo_subtitle">那时写下的，和最近写下的，可能说的是同一件事。</string>
+    <string name="echo_empty">记录还不够多，攒上几个月再来看看。</string>
 </resources>

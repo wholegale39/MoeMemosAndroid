@@ -75,6 +75,7 @@ import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ext.titleResource
 import me.mudkip.moememos.ui.component.Attachment
 import me.mudkip.moememos.ui.component.InputImage
+import me.mudkip.moememos.ui.component.InputVideo
 import me.mudkip.moememos.viewmodel.MemoInputViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -312,10 +313,16 @@ internal fun MemoInputEditor(
     inputViewModel: MemoInputViewModel
 ) {
     val imageResources = remember(uploadResources) {
-        uploadResources.filter { it.mimeType?.startsWith("image/") == true }
+        uploadResources.filter { it.mimeType?.startsWith("image/", ignoreCase = true) == true }
+    }
+    val videoResources = remember(uploadResources) {
+        uploadResources.filter { it.mimeType?.startsWith("video/", ignoreCase = true) == true }
     }
     val attachmentResources = remember(uploadResources) {
-        uploadResources.filterNot { it.mimeType?.startsWith("image/") == true }
+        uploadResources.filterNot {
+            it.mimeType?.startsWith("image/", ignoreCase = true) == true ||
+                it.mimeType?.startsWith("video/", ignoreCase = true) == true
+        }
     }
 
     Column(
@@ -372,6 +379,23 @@ internal fun MemoInputEditor(
             ) {
                 items(imageResources, key = { it.identifier }) { resource ->
                     InputImage(resource = resource, inputViewModel = inputViewModel)
+                }
+            }
+        }
+
+        if (videoResources.isNotEmpty()) {
+            LazyRow(
+                modifier = Modifier
+                    .height(80.dp)
+                    .padding(
+                        start = 15.dp,
+                        end = 15.dp,
+                        bottom = if (attachmentResources.isEmpty()) 15.dp else 8.dp
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(videoResources, key = { it.identifier }) { resource ->
+                    InputVideo(resource = resource, inputViewModel = inputViewModel)
                 }
             }
         }

@@ -15,4 +15,7 @@
     <cache-path
         name="coil3_disk_cache"
         path="coil3_disk_cache/" />
+    <cache-path
+        name="share"
+        path="share/" />
 </paths>

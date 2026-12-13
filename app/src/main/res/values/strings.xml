@@ -261,4 +261,25 @@
     <string name="quick_memo_save_failed">Failed to save memo</string>
     <string name="quick_memo_sign_in_prompt">Sign in or add an account in Moe Memos to save quick memos.</string>
     <string name="quick_memo_open_app">Open Moe Memos</string>
+    <string name="share_card">Share card</string>
+    <string name="share_card_hide_tags">Hide tags</string>
+    <string name="share_card_share">Share</string>
+    <string name="share_card_failed">Could not render the card</string>
+    <string name="share_card_watermark">Moe Memos</string>
+    <string name="ai_insight">See behind</string>
+    <string name="ai_insight_title">Behind this memo</string>
+    <string name="ai_related">Find connections</string>
+    <string name="ai_related_title">Related memos</string>
+    <string name="ai_related_empty">No connections found this time.</string>
+    <string name="ai_not_configured">AI is not configured yet. Set it up in Settings → AI settings.</string>
+    <string name="ai_thinking">Thinking…</string>
+    <string name="ai_failed">AI request failed</string>
+    <string name="find_with_ai">Ask AI</string>
+    <string name="find_ai_understanding">Understood as: %1$s</string>
+    <string name="echo_of_yesterday">Echo of yesterday</string>
+    <string name="echo_then">Then</string>
+    <string name="echo_now">Now</string>
+    <string name="preview">Preview</string>
+    <string name="echo_subtitle">What you wrote back then, and what you wrote lately.</string>
+    <string name="echo_empty">Not enough memos yet. Come back once you have a few months of notes.</string>
 </resources>

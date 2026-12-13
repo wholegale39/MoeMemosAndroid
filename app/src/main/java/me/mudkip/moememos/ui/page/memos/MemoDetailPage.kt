@@ -21,8 +21,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -43,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -54,13 +60,18 @@ import me.mudkip.moememos.R
 import me.mudkip.moememos.data.local.entity.MemoEntity
 import me.mudkip.moememos.data.model.Account
 import me.mudkip.moememos.data.model.MemoRelation
+import me.mudkip.moememos.data.service.AiRelatedMemo
+import me.mudkip.moememos.data.service.AiSettingsStorage
+import me.mudkip.moememos.data.service.MemoAiService
 import me.mudkip.moememos.ext.icon
 import me.mudkip.moememos.ext.popBackStackIfLifecycleIsResumed
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ext.titleResource
 import me.mudkip.moememos.ui.component.MemoContent
+import me.mudkip.moememos.ui.component.MemoShareCardDialog
 import me.mudkip.moememos.ui.component.MemosCardActionButton
 import me.mudkip.moememos.ui.page.common.RouteName
+import me.mudkip.moememos.util.extractCustomTags
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
 import me.mudkip.moememos.viewmodel.MemosViewModel
@@ -86,6 +97,65 @@ fun MemoDetailPage(
     var backlinks by remember { mutableStateOf<List<MemoEntity>>(emptyList()) }
     var backendRelations by remember { mutableStateOf<List<MemoRelation>>(emptyList()) }
     var showAddRelation by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+    val aiStorage = remember { AiSettingsStorage(context) }
+    val aiService = remember { MemoAiService() }
+    var showAiMenu by remember { mutableStateOf(false) }
+    var showShareCard by remember { mutableStateOf(false) }
+    var insightLoading by remember { mutableStateOf(false) }
+    var insightText by remember { mutableStateOf<String?>(null) }
+    var insightError by remember { mutableStateOf<String?>(null) }
+    var relatedLoading by remember { mutableStateOf(false) }
+    var aiRelated by remember { mutableStateOf<List<AiRelatedMemo>>(emptyList()) }
+    var relatedMessage by remember { mutableStateOf<String?>(null) }
+
+    val notConfiguredMessage = R.string.ai_not_configured.string
+    val failedMessage = R.string.ai_failed.string
+
+    fun openInsight() {
+        val target = memo ?: return
+        showAiMenu = false
+        insightText = null
+        insightError = null
+        insightLoading = true
+        scope.launch {
+            val settings = aiStorage.get()
+            if (!settings.isEnabled) {
+                insightError = notConfiguredMessage
+                insightLoading = false
+                return@launch
+            }
+            runCatching { aiService.insight(settings, target) }
+                .onSuccess { insightText = it }
+                .onFailure { insightError = it.message ?: failedMessage }
+            insightLoading = false
+        }
+    }
+
+    fun findConnections() {
+        val target = memo ?: return
+        showAiMenu = false
+        relatedLoading = true
+        relatedMessage = null
+        aiRelated = emptyList()
+        scope.launch {
+            val settings = aiStorage.get()
+            if (!settings.isEnabled) {
+                relatedMessage = notConfiguredMessage
+                relatedLoading = false
+                return@launch
+            }
+            val candidates = buildRelatedCandidates(memosViewModel.memos, target)
+            runCatching { aiService.related(settings, target, candidates) }
+                .onSuccess { found ->
+                    aiRelated = found
+                    if (found.isEmpty()) relatedMessage = R.string.ai_related_empty.string
+                }
+                .onFailure { relatedMessage = it.message ?: failedMessage }
+            relatedLoading = false
+        }
+    }
 
     LaunchedEffect(memo?.identifier) {
         when {
@@ -114,6 +184,33 @@ fun MemoDetailPage(
                     }
                 },
                 actions = {
+                    Box {
+                        IconButton(onClick = { showAiMenu = true }) {
+                            Icon(
+                                Icons.Outlined.AutoAwesome,
+                                contentDescription = R.string.ai_insight.string
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showAiMenu,
+                            onDismissRequest = { showAiMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(R.string.ai_insight.string) },
+                                onClick = { openInsight() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(R.string.ai_related.string) },
+                                onClick = { findConnections() }
+                            )
+                        }
+                    }
+                    IconButton(onClick = { showShareCard = true }) {
+                        Icon(
+                            Icons.Outlined.Share,
+                            contentDescription = R.string.share_card.string
+                        )
+                    }
                     memo?.let { MemosCardActionButton(it) }
                 }
             )
@@ -211,7 +308,69 @@ fun MemoDetailPage(
                 onAddRelation = { showAddRelation = true }
             )
 
+            AiConnectionsSection(
+                loading = relatedLoading,
+                message = relatedMessage,
+                items = aiRelated,
+                memos = memosViewModel.memos,
+                onNavigateToMemo = { targetIdentifier ->
+                    navController.navigate("${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(targetIdentifier)}") {
+                        launchSingleTop = true
+                    }
+                }
+            )
+
             Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding()))
+        }
+
+        if (showShareCard && memo != null) {
+            MemoShareCardDialog(memo = memo, onDismiss = { showShareCard = false })
+        }
+
+        if (insightLoading || insightText != null || insightError != null) {
+            AlertDialog(
+                onDismissRequest = {
+                    if (!insightLoading) {
+                        insightText = null
+                        insightError = null
+                    }
+                },
+                title = { Text(R.string.ai_insight_title.string) },
+                text = {
+                    if (insightLoading) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
+                            Text(
+                                text = R.string.ai_thinking.string,
+                                modifier = Modifier.padding(start = 10.dp),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    } else if (insightText != null) {
+                        Text(text = insightText.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        Text(
+                            text = insightError.orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !insightLoading,
+                        onClick = {
+                            insightText = null
+                            insightError = null
+                        }
+                    ) {
+                        Text(R.string.close.string)
+                    }
+                }
+            )
         }
 
         if (showAddRelation && memo != null) {
@@ -357,4 +516,100 @@ private fun AddRelationDialog(
             }
         }
     )
+}
+
+/**
+ * Section that renders the memos the model found connected to this one, each with the
+ * model's one-line reason. Hidden until a search has been attempted.
+ */
+@Composable
+private fun AiConnectionsSection(
+    loading: Boolean,
+    message: String?,
+    items: List<AiRelatedMemo>,
+    memos: List<MemoEntity>,
+    onNavigateToMemo: (String) -> Unit
+) {
+    if (!loading && message == null && items.isEmpty()) return
+
+    HorizontalDivider(modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
+
+    Text(
+        text = R.string.ai_related_title.string,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.outline,
+        modifier = Modifier.padding(start = 15.dp, end = 15.dp, bottom = 4.dp)
+    )
+
+    if (loading) {
+        Row(
+            modifier = Modifier.padding(start = 15.dp, end = 15.dp, top = 4.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            Text(
+                text = R.string.ai_thinking.string,
+                modifier = Modifier.padding(start = 10.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.outline
+            )
+        }
+        return
+    }
+
+    if (items.isEmpty()) {
+        Text(
+            text = message.orEmpty(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.outline,
+            modifier = Modifier.padding(start = 15.dp, end = 15.dp, bottom = 8.dp)
+        )
+        return
+    }
+
+    items.forEach { item ->
+        val entity = memos.firstOrNull { candidate ->
+            val target = item.memo.remoteId ?: return@firstOrNull false
+            candidate.remoteId == target || candidate.identifier == item.memo.remoteId
+        }
+        RelationRow(
+            memo = entity ?: return@forEach,
+            onClick = { onNavigateToMemo(entity.identifier) }
+        )
+        if (item.reason.isNotBlank()) {
+            Text(
+                text = item.reason,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.padding(start = 15.dp, end = 15.dp, bottom = 4.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Picks the candidate pool handed to the model: memos sharing tags with the current one
+ * first, then the most recent ones. Bounded so the prompt stays small.
+ */
+private fun buildRelatedCandidates(
+    all: List<MemoEntity>,
+    current: MemoEntity
+): List<MemoEntity> {
+    val currentTags = extractCustomTags(current.content).toSet()
+    return all.asSequence()
+        .filter {
+            it.identifier != current.identifier &&
+                !it.remoteId.isNullOrBlank() &&
+                it.content.isNotBlank()
+        }
+        .map { candidate ->
+            candidate to extractCustomTags(candidate.content).count { tag -> tag in currentTags }
+        }
+        .sortedWith(
+            compareByDescending<Pair<MemoEntity, Int>> { it.second }
+                .thenByDescending { it.first.date }
+        )
+        .take(40)
+        .map { it.first }
+        .toList()
 }
