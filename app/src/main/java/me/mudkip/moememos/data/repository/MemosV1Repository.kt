@@ -84,14 +84,17 @@ class MemosV1Repository(
         )
     }
 
-    private suspend fun listMemosByFilter(state: MemosV1State, filter: String): ApiResponse<List<Memo>> {
+    private suspend fun listRawMemosByFilter(
+        state: MemosV1State,
+        filter: String,
+    ): ApiResponse<List<MemosV1Memo>> {
         var nextPageToken = ""
-        val memos = arrayListOf<Memo>()
+        val memos = arrayListOf<MemosV1Memo>()
 
         do {
             val resp = memosApi.listMemos(PAGE_SIZE, nextPageToken, state, filter)
                 .onSuccess { nextPageToken = data.nextPageToken.orEmpty() }
-                .mapSuccess { this.memos.filter { it.parent.isNullOrEmpty() }.map { convertMemo(it) } }
+                .mapSuccess { this.memos }
             if (resp is ApiResponse.Success) {
                 memos.addAll(resp.data)
             } else {
@@ -101,6 +104,13 @@ class MemosV1Repository(
         return ApiResponse.Success(memos)
     }
 
+    private fun List<MemosV1Memo>.toConvertedMemos(): List<Memo> =
+        // Memos 26.11+ 会把评论也放进 ListMemos，用 parent 把它们摘掉。
+        filter { it.parent.isNullOrEmpty() }.map { convertMemo(it) }
+
+    private suspend fun listMemosByFilter(state: MemosV1State, filter: String): ApiResponse<List<Memo>> {
+        return listRawMemosByFilter(state, filter).mapSuccess { toConvertedMemos() }
+    }
     private fun getId(identifier: String): String {
         return identifier.substringBefore('|').substringAfterLast('/')
     }
@@ -109,8 +119,39 @@ class MemosV1Repository(
         return identifier.substringBefore('|')
     }
 
+    /** `users/1` / `1` / `users/1|name` 都算同一个人。 */
+    private fun creatorMatches(creator: String?): Boolean {
+        if (creator.isNullOrBlank()) return false
+        if (creator == remoteUserIdentifier) return true
+        return creator.substringAfterLast('/') == remoteUserIdentifier.substringAfterLast('/')
+    }
+
     private suspend fun listCurrentUserMemos(state: MemosV1State): ApiResponse<List<Memo>> {
-        return listMemosByFilter(state, "creator == \"$remoteUserIdentifier\"")
+        val strict = listMemosByFilter(state, "creator == \"$remoteUserIdentifier\"")
+        if (strict !is ApiResponse.Success) {
+            return strict
+        }
+        if (strict.data.isNotEmpty()) {
+            return strict
+        }
+
+        // 按 creator 过滤回来 0 条：可能是服务端换了 CEL 实现 / remoteIdentifier
+        // 的形态变了（`users/1` vs `1`）。这时候如果直接当成"用户没有笔记"，
+        // 上层的同步会把本地镜像当成"远端已删除"整份清掉——用户看到的就是
+        // 「笔记全没了」。所以不带 filter 再探一次，真有数据就按 creator 在本地筛。
+        val all = listRawMemosByFilter(state, "")
+        if (all !is ApiResponse.Success || all.data.isEmpty()) {
+            return ApiResponse.Success(emptyList())
+        }
+        val matched = all.data.filter { creatorMatches(it.creator) }
+        val mine = if (matched.isNotEmpty()) {
+            matched
+        } else {
+            // 有些服务端在 ListMemos 里不返回 creator；只有在完全没有 creator 信息时
+            // 才退到"全量"，否则宁可空着也不能把别人的笔记拉进本地库。
+            all.data.takeIf { list -> list.all { it.creator == null } }.orEmpty()
+        }
+        return ApiResponse.Success(mine.toConvertedMemos())
     }
 
     override suspend fun listMemos(): ApiResponse<List<Memo>> {

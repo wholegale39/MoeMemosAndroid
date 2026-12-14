@@ -38,6 +38,7 @@ import me.mudkip.moememos.data.service.MemoService
 import me.mudkip.moememos.ext.getErrorMessage
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.util.extractMemoLinks
+import me.mudkip.moememos.util.extractCustomTags
 import me.mudkip.moememos.util.tagRewritePattern
 import me.mudkip.moememos.widget.WidgetUpdater
 import java.time.Instant
@@ -113,6 +114,18 @@ class MemosViewModel @Inject constructor(
     private fun applyMemos(latestMemos: List<MemoEntity>) {
         memos.clear()
         memos.addAll(latestMemos)
+        // 标签是从笔记内容聚合出来的（没有独立的标签表）。之前只在侧边栏首次组合时
+        // 刷一次，同步把笔记改掉之后抽屉还挂着旧的标签数——「0 笔记 / 191 标签」
+        // 这种自相矛盾的画面就是这么来的。跟着 memos 一起重算。
+        val latestTags = latestMemos.asSequence()
+            .flatMap { extractCustomTags(it.content).asSequence() }
+            .filter { it.isNotBlank() }
+            .toSet()
+            .sorted()
+        if (tags.toList() != latestTags) {
+            tags.clear()
+            tags.addAll(latestTags)
+        }
         errorMessage = null
     }
 
@@ -120,6 +133,10 @@ class MemosViewModel @Inject constructor(
         if (syncAfterLoad) {
             val compatibility = accountService.checkCurrentAccountSyncCompatibility(isAutomatic = true)
             if (compatibility !is AccountService.SyncCompatibility.Allowed) {
+                // 以前这里静默 return：列表空着、首页照样显示「记录此刻的想法…」，
+                // 用户只会以为笔记丢了。把原因留下来，空态才有话可说。
+                errorMessage = (compatibility as? AccountService.SyncCompatibility.Blocked)?.message
+                    ?: MemosVersionSupport.supportedVersionsMessage(appContext)
                 return@withContext
             }
 

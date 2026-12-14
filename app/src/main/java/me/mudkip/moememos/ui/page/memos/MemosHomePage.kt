@@ -172,7 +172,9 @@ fun MemosHomePage(
                     // 空态要说清楚「本地空」是哪一种：真的没写过，还是这次没同步下来。
                     HomeEmptyState(
                         syncing = syncStatus.syncing,
-                        syncError = syncStatus.errorMessage,
+                        // 同步器自己的错误优先；自动同步被版本策略拦下的原因
+                        // 记在 ViewModel 上，两个都要给用户看到。
+                        syncError = syncStatus.errorMessage ?: memosViewModel.errorMessage,
                         canRebuild = currentAccount !is Account.Local,
                         onRetry = { scope.launch { requestManualSync() } },
                         onRebuild = { scope.launch { rebuild() } },
