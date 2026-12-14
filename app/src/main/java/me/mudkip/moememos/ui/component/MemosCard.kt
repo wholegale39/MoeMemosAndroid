@@ -76,10 +76,11 @@ fun MemosCard(
     val rootNavController = LocalRootNavController.current
     val scope = rememberCoroutineScope()
 
-    // flomo 首页卡片：RecyclerView 横向留 12dp（dimen/homeMemoSpacing），卡片之间 8dp
-    // （dimen/memoCardVerticalInset）。这里各取一半做 padding，视觉间距就对上了。
+    // flomo 首页卡片：横向留 12dp（dimen/homeMemoSpacing），卡片之间 10dp
+    // （dimen/listSpaceCard；第一条是 listSpaceCardFirst = 12dp）。
+    // 这里上下各取一半做 padding，视觉间距就对上了。
     val cardModifier = Modifier
-        .padding(horizontal = 12.dp, vertical = 4.dp)
+        .padding(horizontal = 12.dp, vertical = 5.dp)
         .fillMaxWidth()
         .combinedClickable(
             onClick = {

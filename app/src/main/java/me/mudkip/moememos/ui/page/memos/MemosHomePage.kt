@@ -1,44 +1,42 @@
 package me.mudkip.moememos.ui.page.memos
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerState
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.navigation.NavHostController
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
 import kotlinx.coroutines.launch
 import me.mudkip.moememos.R
 import me.mudkip.moememos.data.model.Account
 import me.mudkip.moememos.ext.string
+import me.mudkip.moememos.ui.component.FlomoComposerBar
 import me.mudkip.moememos.ui.component.SyncStatusBadge
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.page.common.RouteName
@@ -47,7 +45,6 @@ import me.mudkip.moememos.viewmodel.LocalUserState
 import me.mudkip.moememos.viewmodel.ManualSyncResult
 import java.net.URLEncoder
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MemosHomePage(
     drawerState: DrawerState? = null,
@@ -61,11 +58,6 @@ fun MemosHomePage(
     val currentAccount by userStateViewModel.currentAccount.collectAsState()
     val syncStatus by memosViewModel.syncStatus.collectAsState()
 
-    val expandedFab by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex == 0
-        }
-    }
     var syncAlert by remember { mutableStateOf<HomeSyncAlert?>(null) }
 
     suspend fun requestManualSync() {
@@ -80,70 +72,70 @@ fun MemosHomePage(
         }
     }
 
-
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        // flomo 首页没有 TopAppBar：顶部只有一条 52dp 的安静标题行，
+        // 大标题 + Elevation 的 M3 TopAppBar 会有很重的「应用栏」感。
         topBar = {
-            TopAppBar(
-                title = {
-                    Row(
-                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding()
+                    .height(52.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (drawerState != null) {
+                    IconButton(
+                        onClick = { scope.launch { drawerState.open() } },
+                        modifier = Modifier.size(48.dp)
                     ) {
-                        Surface(
-                            onClick = {
-                                rootNavController.navigate(RouteName.INPUT)
-                            },
-                            shape = RoundedCornerShape(24.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(24.dp))
-                        ) {
-                            Text(
-                                text = R.string.any_thoughts_placeholder.string,
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier
-                                    .padding(horizontal = 18.dp, vertical = 10.dp)
-                            )
-                        }
-                        if (currentAccount !is Account.Local) {
-                            SyncStatusBadge(
-                                syncing = syncStatus.syncing,
-                                unsyncedCount = syncStatus.unsyncedCount,
-                                onSync = {
-                                    scope.launch {
-                                        requestManualSync()
-                                    }
-                                }
-                            )
-                        }
-                        IconButton(onClick = {
-                            navController.navigate(RouteName.SEARCH)
-                        }) {
-                            Icon(Icons.Filled.Search, contentDescription = R.string.search.string)
-                        }
+                        Icon(
+                            Icons.Filled.Menu,
+                            contentDescription = R.string.menu.string,
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
-                },
-                navigationIcon = {
-                    if (drawerState != null) {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Filled.Menu, contentDescription = R.string.menu.string)
-                        }
-                    }
+                } else {
+                    Spacer(modifier = Modifier.width(12.dp))
                 }
-            )
+                Text(
+                    text = R.string.memos.string,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                if (currentAccount !is Account.Local) {
+                    SyncStatusBadge(
+                        syncing = syncStatus.syncing,
+                        unsyncedCount = syncStatus.unsyncedCount,
+                        onSync = {
+                            scope.launch {
+                                requestManualSync()
+                            }
+                        }
+                    )
+                }
+                IconButton(
+                    onClick = { navController.navigate(RouteName.SEARCH) },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.Search,
+                        contentDescription = R.string.search.string,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
         },
 
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                modifier = Modifier.navigationBarsPadding(),
-                onClick = {
-                    rootNavController.navigate(RouteName.INPUT)
-                },
-                expanded = expandedFab,
-                text = { Text(R.string.new_memo.string) },
-                icon = { Icon(Icons.Filled.Add, contentDescription = R.string.compose.string) }
+        // flomo 的核心输入入口是这条常驻的浮动输入条，而不是右下角的 FAB。
+        // 点整条或右侧圆形按钮都直接进全屏编辑页。
+        bottomBar = {
+            FlomoComposerBar(
+                hint = R.string.any_thoughts_placeholder.string,
+                onClick = { rootNavController.navigate(RouteName.INPUT) }
             )
         },
 
@@ -151,7 +143,7 @@ fun MemosHomePage(
             MemosList(
                 lazyListState = listState,
                 contentPadding = innerPadding,
-                additionalBottomPadding = MemoListFabAvoidancePadding,
+                additionalBottomPadding = MemoListComposerAvoidancePadding,
                 onRefresh = { requestManualSync() },
                 onTagClick = { tag ->
                     navController.navigate("${RouteName.TAG}/${URLEncoder.encode(tag, "UTF-8")}") {
@@ -192,7 +184,11 @@ fun MemosHomePage(
     }
 }
 
-private val MemoListFabAvoidancePadding = 96.dp
+/**
+ * 输入条本身已经由 Scaffold 的 bottomBar 让出了高度，这里只补一点呼吸感，
+ * 免得最后一条笔记紧贴着浮起的卡片。
+ */
+private val MemoListComposerAvoidancePadding = 8.dp
 
 private sealed class HomeSyncAlert {
     data class Blocked(val message: String) : HomeSyncAlert()

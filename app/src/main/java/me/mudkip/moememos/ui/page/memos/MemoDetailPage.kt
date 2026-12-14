@@ -1,6 +1,7 @@
 package me.mudkip.moememos.ui.page.memos
 
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -175,45 +177,60 @@ fun MemoDetailPage(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text(text = R.string.memo.string) },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStackIfLifecycleIsResumed(lifecycleOwner) }) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = R.string.back.string)
-                    }
-                },
-                actions = {
-                    Box {
-                        IconButton(onClick = { showAiMenu = true }) {
-                            Icon(
-                                Icons.Outlined.AutoAwesome,
-                                contentDescription = R.string.ai_insight.string
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = showAiMenu,
-                            onDismissRequest = { showAiMenu = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(R.string.ai_insight.string) },
-                                onClick = { openInsight() }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(R.string.ai_related.string) },
-                                onClick = { findConnections() }
-                            )
-                        }
-                    }
-                    IconButton(onClick = { showShareCard = true }) {
+            // flomo 详情页顶部只有「返回 + 右侧几个图标」，没有标题、
+            // 没有 Elevation，背景和页面同色。M3 的 TopAppBar 会带一条
+            // surface 底色和 64dp 高度，看起来像另一层「应用栏」。
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding()
+                    .height(52.dp)
+                    .padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = { navController.popBackStackIfLifecycleIsResumed(lifecycleOwner) },
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        contentDescription = R.string.back.string,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.weight(1f))
+                Box {
+                    IconButton(onClick = { showAiMenu = true }) {
                         Icon(
-                            Icons.Outlined.Share,
-                            contentDescription = R.string.share_card.string
+                            Icons.Outlined.AutoAwesome,
+                            contentDescription = R.string.ai_insight.string
                         )
                     }
-                    memo?.let { MemosCardActionButton(it) }
+                    DropdownMenu(
+                        expanded = showAiMenu,
+                        onDismissRequest = { showAiMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(R.string.ai_insight.string) },
+                            onClick = { openInsight() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(R.string.ai_related.string) },
+                            onClick = { findConnections() }
+                        )
+                    }
                 }
-            )
+                IconButton(onClick = { showShareCard = true }) {
+                    Icon(
+                        Icons.Outlined.Share,
+                        contentDescription = R.string.share_card.string
+                    )
+                }
+                memo?.let { MemosCardActionButton(it) }
+            }
         }
     ) { innerPadding ->
         if (memo == null) {

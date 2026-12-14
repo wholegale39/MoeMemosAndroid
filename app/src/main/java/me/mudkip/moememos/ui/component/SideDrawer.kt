@@ -1,31 +1,24 @@
 package me.mudkip.moememos.ui.component
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Inventory2
-import androidx.compose.material.icons.outlined.PhotoLibrary
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.HistoryEdu
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Hub
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,11 +30,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.mudkip.moememos.R
@@ -53,10 +51,23 @@ import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
 import java.net.URLEncoder
 import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
 import java.time.temporal.WeekFields
 import java.util.Locale
 
+/**
+ * flomo 侧边栏。
+ *
+ * 原来的实现是 M3 的 `NavigationDrawerItem` 一列排下去：每项 56dp 高、24dp 图标、
+ * 选中态一整块 pill 底色——像设置页。flomo 的侧边栏正相反，是**纯文字**的：
+ * 对应它 `layout/item_menu_card`（minHeight 40dp、padding 12/8、主文字 14sp、
+ * 自带图标位 `visibility=gone`）。标签也是 `# 读书` 这样的文字，不是图标行。
+ *
+ * 所以这里整体换成「头像 + 一行统计 + 纯文字菜单 + 标签」。
+ */
 @Composable
 fun SideDrawer(
     memosNavController: NavHostController,
@@ -80,6 +91,16 @@ fun SideDrawer(
     val rootNavController = LocalRootNavController.current
     val navBackStackEntry by memosNavController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    val currentUser = userStateViewModel.currentUser
+
+    val recordedDays = remember(currentUser, LocalDate.now()) {
+        currentUser?.let {
+            ChronoUnit.DAYS.between(
+                it.startDate.atZone(OffsetDateTime.now().offset).toLocalDate(),
+                LocalDate.now()
+            ).toInt() + 1
+        } ?: 0
+    }
 
     fun isSelected(route: String): Boolean {
         return currentDestination?.hierarchy?.any { it.route == route } == true
@@ -93,22 +114,49 @@ fun SideDrawer(
         return currentTag == tag || currentTag == encodedTag
     }
 
-    LazyColumn {
+    fun navigate(route: String) {
+        scope.launch {
+            memosNavController.navigate(route) {
+                launchSingleTop = true
+                restoreState = true
+            }
+            drawerState?.close()
+        }
+    }
+
+    fun navigateRoot(route: String) {
+        scope.launch {
+            drawerState?.close()
+            rootNavController.navigate(route) {
+                launchSingleTop = true
+            }
+        }
+    }
+
+    LazyColumn(modifier = Modifier.fillMaxHeight()) {
         item {
-            Stats()
+            DrawerHeader(
+                name = currentUser?.name.orEmpty(),
+                avatarUrl = currentUser?.avatarUrl,
+                subtitle = if (recordedDays > 0) {
+                    "已记录 ${memosViewModel.memos.count()} 条 · 第 $recordedDays 天"
+                } else {
+                    "已记录 ${memosViewModel.memos.count()} 条"
+                }
+            )
         }
 
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(120.dp)
-                    .padding(10.dp),
+                    .height(108.dp)
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .padding(end = 5.dp),
+                        .padding(end = 6.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(weekDays[0],
@@ -127,187 +175,75 @@ fun SideDrawer(
             }
         }
 
+        item { DrawerDivider() }
+
         item {
-            Text(
-                R.string.moe_memos.string,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(20.dp)
-            )
-        }
-        item {
-            NavigationDrawerItem(
-                label = { Text(R.string.memos.string) },
-                icon = { Icon(Icons.Outlined.GridView, contentDescription = null) },
+            FlomoDrawerItem(
+                label = R.string.memos.string,
                 selected = isSelected(RouteName.MEMOS),
-                onClick = {
-                    scope.launch {
-                        memosNavController.navigate(RouteName.MEMOS) {
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                        drawerState?.close()
-                    }
-                },
-                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                onClick = { navigate(RouteName.MEMOS) }
             )
         }
         if (hasExplore) {
             item {
-                NavigationDrawerItem(
-                    label = { Text(R.string.explore.string) },
-                    icon = { Icon(Icons.Outlined.Home, contentDescription = null) },
+                FlomoDrawerItem(
+                    label = R.string.explore.string,
                     selected = isSelected(RouteName.EXPLORE),
-                    onClick = {
-                        scope.launch {
-                            memosNavController.navigate(RouteName.EXPLORE) {
-                                launchSingleTop = true
-                                restoreState = true
-                            }
-                            drawerState?.close()
-                        }
-                    },
-                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                    onClick = { navigate(RouteName.EXPLORE) }
                 )
             }
         }
         item {
-            NavigationDrawerItem(
-                label = { Text(R.string.resources.string) },
-                icon = { Icon(Icons.Outlined.PhotoLibrary, contentDescription = null) },
+            FlomoDrawerItem(
+                label = R.string.resources.string,
                 selected = false,
-                onClick = {
-                    scope.launch {
-                        drawerState?.close()
-                        rootNavController.navigate(RouteName.RESOURCE)
-                    }
-                },
-                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                onClick = { navigateRoot(RouteName.RESOURCE) }
             )
         }
         item {
-            NavigationDrawerItem(
-                label = { Text(R.string.archived.string) },
-                icon = { Icon(Icons.Outlined.Inventory2, contentDescription = null) },
+            FlomoDrawerItem(
+                label = R.string.archived.string,
                 selected = isSelected(RouteName.ARCHIVED),
-                onClick = {
-                    scope.launch {
-                        memosNavController.navigate(RouteName.ARCHIVED) {
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                        drawerState?.close()
-                    }
-                },
-                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                onClick = { navigate(RouteName.ARCHIVED) }
             )
         }
         item {
-            NavigationDrawerItem(
-                label = { Text(R.string.trash.string) },
-                icon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
-                selected = isSelected(RouteName.TRASH),
-                onClick = {
-                    scope.launch {
-                        drawerState?.close()
-                        rootNavController.navigate(RouteName.TRASH) {
-                            launchSingleTop = true
-                        }
-                    }
-                },
-                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-            )
-        }
-        item {
-            NavigationDrawerItem(
-                label = { Text(R.string.daily_review.string) },
-                icon = { Icon(Icons.Outlined.HistoryEdu, contentDescription = null) },
+            FlomoDrawerItem(
+                label = R.string.daily_review.string,
                 selected = isSelected(RouteName.DAILY_REVIEW),
-                onClick = {
-                    scope.launch {
-                        memosNavController.navigate(RouteName.DAILY_REVIEW) {
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                        drawerState?.close()
-                    }
-                },
-                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                onClick = { navigate(RouteName.DAILY_REVIEW) }
             )
         }
         item {
-            NavigationDrawerItem(
-                label = { Text(R.string.stats.string) },
-                icon = { Icon(Icons.Outlined.BarChart, contentDescription = null) },
+            FlomoDrawerItem(
+                label = R.string.stats.string,
                 selected = isSelected(RouteName.STATS),
-                onClick = {
-                    scope.launch {
-                        drawerState?.close()
-                        rootNavController.navigate(RouteName.STATS) {
-                            launchSingleTop = true
-                        }
-                    }
-                },
-                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                onClick = { navigateRoot(RouteName.STATS) }
             )
         }
         item {
-            NavigationDrawerItem(
-                label = { Text(R.string.archive_browse.string) },
-                icon = { Icon(Icons.Outlined.CalendarMonth, contentDescription = null) },
+            FlomoDrawerItem(
+                label = R.string.archive_browse.string,
                 selected = isSelected(RouteName.ARCHIVE_BROWSE),
-                onClick = {
-                    scope.launch {
-                        drawerState?.close()
-                        rootNavController.navigate(RouteName.ARCHIVE_BROWSE) {
-                            launchSingleTop = true
-                        }
-                    }
-                },
-                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                onClick = { navigateRoot(RouteName.ARCHIVE_BROWSE) }
             )
         }
         item {
-            NavigationDrawerItem(
-                label = { Text(R.string.memo_graph.string) },
-                icon = { Icon(Icons.Outlined.Hub, contentDescription = null) },
+            FlomoDrawerItem(
+                label = R.string.memo_graph.string,
                 selected = isSelected(RouteName.MEMO_GRAPH),
-                onClick = {
-                    scope.launch {
-                        drawerState?.close()
-                        rootNavController.navigate(RouteName.MEMO_GRAPH) {
-                            launchSingleTop = true
-                        }
-                    }
-                },
-                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+                onClick = { navigateRoot(RouteName.MEMO_GRAPH) }
             )
         }
         item {
-            NavigationDrawerItem(
-                label = { Text(R.string.settings.string) },
-                icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
-                selected = false,
-                onClick = {
-                    scope.launch {
-                        drawerState?.close()
-                        rootNavController.navigate(RouteName.SETTINGS)
-                    }
-                },
-                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+            FlomoDrawerItem(
+                label = R.string.trash.string,
+                selected = isSelected(RouteName.TRASH),
+                onClick = { navigateRoot(RouteName.TRASH) }
             )
         }
 
-        item {
-            HorizontalDivider(Modifier.padding(vertical = 10.dp))
-        }
-
-        item {
-            Text(
-                R.string.tags.string,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(20.dp)
-            )
-        }
+        item { DrawerSectionLabel(R.string.tags.string) }
 
         memosViewModel.tags.toList().forEach { tag ->
             item {
@@ -320,6 +256,17 @@ fun SideDrawer(
                 )
             }
         }
+
+        item { DrawerDivider() }
+
+        item {
+            FlomoDrawerItem(
+                label = R.string.settings.string,
+                selected = false,
+                onClick = { navigateRoot(RouteName.SETTINGS) }
+            )
+        }
+        item { Spacer(modifier = Modifier.height(16.dp)) }
     }
 
     tagToManage?.let { tag ->
@@ -346,6 +293,121 @@ fun SideDrawer(
         delay(0)
         showHeatMap = true
     }
+}
+
+/**
+ * 头像 + 昵称 + 一行灰色的统计。flomo 侧边栏顶部就是这两行，
+ * 没有大标题也没有卡片。
+ */
+@Composable
+private fun DrawerHeader(
+    name: String,
+    avatarUrl: String?,
+    subtitle: String,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 20.dp, top = 28.dp, end = 20.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val avatarShape = CircleShape
+        if (!avatarUrl.isNullOrBlank()) {
+            AsyncImage(
+                model = avatarUrl,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(avatarShape)
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(avatarShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = name.take(1).ifBlank { "M" },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            val fallbackName = R.string.moe_memos.string
+            Text(
+                text = name.ifBlank { fallbackName },
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/**
+ * 纯文字菜单行：44dp 高、左右 20dp、15sp。
+ * 选中态只把文字染成主色并加一点字重——flomo 不用整块底色，
+ * 那会让侧边栏看起来像设置列表。
+ */
+@Composable
+private fun FlomoDrawerItem(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = if (selected) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun DrawerSectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp)
+    )
+}
+
+@Composable
+private fun DrawerDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        color = MaterialTheme.colorScheme.outlineVariant
+    )
 }
 
 @Composable
