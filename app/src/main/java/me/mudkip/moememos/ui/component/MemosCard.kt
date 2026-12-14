@@ -196,6 +196,13 @@ fun MemosCard(
                             modifier = Modifier.size(16.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        // 菜单挂在「…」这个 Box 上，锚点就是那枚 16dp 图标：
+                        // 弹层贴着卡片右上角出现，而不是飘到整张卡片的下方。
+                        MemoActionMenu(
+                            memo = memo,
+                            expanded = menuExpanded,
+                            onDismiss = { menuExpanded = false }
+                        )
                     }
                 }
 
@@ -227,11 +234,6 @@ fun MemosCard(
             }
         }
 
-        MemoActionMenu(
-            memo = memo,
-            expanded = menuExpanded,
-            onDismiss = { menuExpanded = false }
-        )
     }
 }
 
