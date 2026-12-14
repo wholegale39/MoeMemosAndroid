@@ -283,4 +283,6 @@
     <string name="preview">Preview</string>
     <string name="echo_subtitle">What you wrote back then, and what you wrote lately.</string>
     <string name="echo_empty">Not enough memos yet. Come back once you have a few months of notes.</string>
+    <string name="memo_detail_title">Memo Detail</string>
+    <string name="more">More</string>
 </resources>

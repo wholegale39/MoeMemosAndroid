@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
@@ -143,7 +144,7 @@ fun LoginPage(
                         IconButton(onClick = {
                             navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
                         }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = R.string.back.string)
+                            Icon(painter = painterResource(R.drawable.flomo_ic_common_title_back), contentDescription = R.string.back.string)
                         }
                     }
                 },

@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.launch
@@ -103,7 +104,7 @@ fun DailyReviewPage(
                         }
                     } else {
                         IconButton(onClick = { navController?.popBackStack() }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = R.string.back.string)
+                            Icon(painter = painterResource(R.drawable.flomo_ic_common_title_back), contentDescription = R.string.back.string)
                         }
                     }
                 },

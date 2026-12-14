@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
@@ -66,7 +67,7 @@ fun TrashPage(navController: NavHostController) {
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStackIfLifecycleIsResumed(lifecycleOwner) }) {
                         Icon(
-                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            painter = painterResource(R.drawable.flomo_ic_common_title_back),
                             contentDescription = R.string.back.string
                         )
                     }

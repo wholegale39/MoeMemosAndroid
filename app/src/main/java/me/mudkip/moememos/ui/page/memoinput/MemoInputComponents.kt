@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -72,6 +73,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
@@ -104,15 +106,22 @@ internal fun MemoInputTopBar(
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
             .statusBarsPadding()
-            .height(52.dp)
+            .height(48.dp)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+        // flomo 的编辑器关闭键是 `ic_lucide_x`（16dp 图形 / 36×48 点击区）
+        Box(
+            modifier = Modifier
+                .size(36.dp, 48.dp)
+                .clickable(onClick = onClose),
+            contentAlignment = Alignment.Center
+        ) {
             Icon(
-                Icons.Filled.Close,
+                painter = painterResource(R.drawable.flomo_ic_lucide_x),
                 contentDescription = stringResource(R.string.close),
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurface
             )
         }
         Spacer(modifier = Modifier.weight(1f))
@@ -278,12 +287,20 @@ internal fun MemoInputBottomBar(
 
                 // Voice input toggle
                 IconButton(onClick = onToggleVoiceInput) {
-                    Icon(
-                        if (isListening) Icons.Filled.Stop else Icons.Filled.Mic,
-                        contentDescription = stringResource(R.string.voice_input),
-                        tint = if (isListening) androidx.compose.material3.MaterialTheme.colorScheme.error
-                               else androidx.compose.material3.MaterialTheme.colorScheme.onSurface
-                    )
+                    if (isListening) {
+                        Icon(
+                            Icons.Filled.Stop,
+                            contentDescription = stringResource(R.string.voice_input),
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    } else {
+                        // 与首页输入条同一枚麦克风（`drawable/ic_home_input_mic`）
+                        Icon(
+                            painter = painterResource(R.drawable.flomo_ic_home_input_mic),
+                            contentDescription = stringResource(R.string.voice_input),
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
                 }
 
                 // AI assist dropdown

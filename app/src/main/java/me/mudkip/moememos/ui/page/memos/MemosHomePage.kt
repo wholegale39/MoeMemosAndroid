@@ -1,19 +1,9 @@
 package me.mudkip.moememos.ui.page.memos
 
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.LabelOff
-import androidx.compose.material.icons.outlined.Link
-import androidx.compose.material.icons.outlined.Notes
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -35,6 +25,7 @@ import me.mudkip.moememos.R
 import me.mudkip.moememos.data.model.Account
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ui.component.FlomoComposerBar
+import me.mudkip.moememos.ui.component.FlomoHomeTopBar
 import me.mudkip.moememos.ui.component.FlomoTabBar
 import me.mudkip.moememos.ui.component.FlomoTabItem
 import me.mudkip.moememos.ui.component.SyncStatusBadge
@@ -61,15 +52,20 @@ fun MemosHomePage(
     var syncAlert by remember { mutableStateOf<HomeSyncAlert?>(null) }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
-    // flomo 顶部那排胶囊不只是导航，切换的是「视图」。这里映射到
-    // SearchTypeFilter 的五种内容类型，切换时列表就地过滤，不换页面。
-    val filters = SearchTypeFilter.entries
+    // flomo 顶部那排胶囊切换的是「视图」。这里映射到 SearchTypeFilter 的内容类型，
+    // 切换时列表就地过滤，不换页面。图标全部用 APK 里还原的原始资产：
+    // 有图片 = icon_search_image、有链接 = icon_search_link、无标签 = icon_drawer_tag_slash。
     val tabs = listOf(
-        FlomoTabItem(R.string.search_type_all.string, Icons.Outlined.Notes),
-        FlomoTabItem(R.string.search_type_image.string, Icons.Outlined.Image),
-        FlomoTabItem(R.string.search_type_link.string, Icons.Outlined.Link),
-        FlomoTabItem(R.string.search_type_attachment.string, Icons.Outlined.AttachFile),
-        FlomoTabItem(R.string.search_type_untagged.string, Icons.Outlined.LabelOff),
+        FlomoTabItem(R.string.search_type_all.string, null),
+        FlomoTabItem(R.string.search_type_image.string, R.drawable.flomo_icon_search_image),
+        FlomoTabItem(R.string.search_type_link.string, R.drawable.flomo_icon_search_link),
+        FlomoTabItem(R.string.search_type_untagged.string, R.drawable.flomo_icon_drawer_tag_slash),
+    )
+    val filters = listOf(
+        SearchTypeFilter.ALL,
+        SearchTypeFilter.IMAGE,
+        SearchTypeFilter.LINK,
+        SearchTypeFilter.UNTAGGED,
     )
     val typeFilter = filters[selectedTab.coerceIn(0, filters.lastIndex)]
 
@@ -88,58 +84,44 @@ fun MemosHomePage(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            FlomoTabBar(
-                tabs = tabs,
-                selectedIndex = selectedTab,
-                onSelect = { selectedTab = it },
-                navigationIcon = if (drawerState != null) {
-                    {
-                        IconButton(
-                            onClick = { scope.launch { drawerState.open() } },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                Icons.Filled.Menu,
-                                contentDescription = R.string.menu.string,
-                                modifier = Modifier.size(24.dp)
+            // flomo 是两层：48dp 操作栏（汉堡 + 同步 + 搜索）压在上面，
+            // 64dp 胶囊栏在下面，两者都跟页面同色、无 elevation。
+            // 之前把它们挤进一条 64dp 的栏里，胶囊和图标互相抢宽度，跟 flomo 不是一回事。
+            Column {
+                FlomoHomeTopBar(
+                    onMenuClick = drawerState?.let {
+                        { scope.launch { it.open() } }
+                    },
+                    onSearchClick = { navController.navigate(RouteName.SEARCH) },
+                    actions = {
+                        if (currentAccount !is Account.Local) {
+                            SyncStatusBadge(
+                                syncing = syncStatus.syncing,
+                                unsyncedCount = syncStatus.unsyncedCount,
+                                onSync = {
+                                    scope.launch {
+                                        requestManualSync()
+                                    }
+                                }
                             )
                         }
                     }
-                } else {
-                    null
-                },
-                actions = {
-                    if (currentAccount !is Account.Local) {
-                        SyncStatusBadge(
-                            syncing = syncStatus.syncing,
-                            unsyncedCount = syncStatus.unsyncedCount,
-                            onSync = {
-                                scope.launch {
-                                    requestManualSync()
-                                }
-                            }
-                        )
-                    }
-                    IconButton(
-                        onClick = { navController.navigate(RouteName.SEARCH) },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            Icons.Filled.Search,
-                            contentDescription = R.string.search.string,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
-            )
+                )
+                FlomoTabBar(
+                    tabs = tabs,
+                    selectedIndex = selectedTab,
+                    onSelect = { selectedTab = it }
+                )
+            }
         },
 
         // flomo 的核心输入入口是这条常驻的浮动输入条，而不是右下角的 FAB。
-        // 点整条或右侧圆形按钮都直接进全屏编辑页。
+        // 点整条或左侧「+」进全屏编辑页；点右侧麦克风直接起语音识别。
         bottomBar = {
             FlomoComposerBar(
                 hint = R.string.any_thoughts_placeholder.string,
-                onClick = { rootNavController.navigate(RouteName.INPUT) }
+                onClick = { rootNavController.navigate(RouteName.INPUT) },
+                onMicClick = { rootNavController.navigate(RouteName.INPUT_VOICE) }
             )
         },
 

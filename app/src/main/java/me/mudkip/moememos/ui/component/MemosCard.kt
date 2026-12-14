@@ -7,6 +7,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -31,7 +31,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
@@ -63,6 +62,16 @@ import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
 import me.mudkip.moememos.util.MemoTime
 
+/**
+ * flomo 卡片。
+ *
+ * 这一版把右上角常驻的「⋮」**去掉了**：flomo 的卡片上没有任何按钮，
+ * 操作全部来自长按。留一个 32dp 的圆点在每条卡片右上角，是 M3 列表的写法，
+ * 也是之前怎么看都不像 flomo 的原因之一。
+ *
+ * 长按弹的是同一套动作（置顶/编辑/分享/复制/归档/删除），只是入口从「点按钮」
+ * 换成「长按卡片」。
+ */
 @Composable
 fun MemosCard(
     memo: MemoEntity,
@@ -75,6 +84,8 @@ fun MemosCard(
     val memosViewModel = LocalMemos.current
     val rootNavController = LocalRootNavController.current
     val scope = rememberCoroutineScope()
+
+    var menuExpanded by remember { mutableStateOf(false) }
 
     // flomo 首页卡片：横向留 12dp（dimen/homeMemoSpacing），卡片之间 10dp
     // （dimen/listSpaceCard；第一条是 listSpaceCardFirst = 12dp）。
@@ -90,13 +101,8 @@ fun MemosCard(
                     onClick(memo)
                 }
             },
-            onLongClick = if (editGesture == MemoEditGesture.LONG) {
-                {
-                    rootNavController.navigate("${RouteName.EDIT}?memoId=${memo.identifier}")
-                }
-            } else {
-                null
-            },
+            // 长按 = flomo 的操作入口（flomo 原生是进入多选，这里先给动作菜单）
+            onLongClick = { menuExpanded = true },
             onDoubleClick = if (editGesture == MemoEditGesture.DOUBLE) {
                 {
                     rootNavController.navigate("${RouteName.EDIT}?memoId=${memo.identifier}")
@@ -106,94 +112,106 @@ fun MemosCard(
             }
         )
 
-    Card(
-        modifier = cardModifier,
-        // dimen/cornerRadiusLarge = 12dp，flomo 的 drawable/bg_card 就是 solid + corners 12dp，
-        // 没有描边也没有阴影。之前 16dp 圆角 + 0.5dp 灰边会显得像「表单块」，不是卡片。
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        // 置顶才描边，普通卡片靠背景层次区分（页面 #F9F9F9 / 卡片 #FFFFFF）
-        border = if (memo.pinned) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-        } else {
-            null
-        }
-    ) {
-        Column {
-            Row(
-                modifier = Modifier
-                    // 时间行原来是零上边距，被右侧 32dp 的 ⋮ 按钮硬撑出高度，
-                    // 时间看起来贴着头。flomo 卡片里这一行上方留了 12dp。
-                    .padding(start = 16.dp, top = 12.dp)
-                    .fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // flomo 卡片顶部那行是 12sp 的 color/textSubtle (gray60 #949494)
-                Text(
-                    MemoTime.short(memo.date),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (showSyncStatus && memo.needsSync) {
-                    Icon(
-                        imageVector = Icons.Outlined.CloudOff,
-                        contentDescription = R.string.memo_sync_pending.string,
-                        modifier = Modifier
-                            .padding(start = 5.dp)
-                            .size(20.dp),
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                }
-                if (LocalUserState.current.currentUser?.defaultVisibility != memo.visibility) {
-                    Icon(
-                        memo.visibility.icon,
-                        contentDescription = stringResource(memo.visibility.titleResource),
-                        modifier = Modifier
-                            .padding(start = 5.dp)
-                            .size(20.dp),
-                        tint = MaterialTheme.colorScheme.outline
-                    )
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                MemosCardActionButton(memo)
+    Box {
+        Card(
+            modifier = cardModifier,
+            // dimen/cornerRadiusLarge = 12dp，flomo 的 drawable/bg_card 就是 solid + corners 12dp，
+            // 没有描边也没有阴影。
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            // 置顶才描边，普通卡片靠背景层次区分（页面 #F9F9F9 / 卡片 #FFFFFF）
+            border = if (memo.pinned) {
+                BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+            } else {
+                null
             }
-
-            MemoContent(
-                memo,
-                previewMode = previewMode,
-                checkboxChange = { checked, startOffset, endOffset ->
-                    scope.launch {
-                        var text = memo.content.substring(startOffset, endOffset)
-                        text = if (checked) {
-                            text.replace("[ ]", "[x]")
-                        } else {
-                            text.replace("[x]", "[ ]")
-                        }
-                        memosViewModel.editMemo(
-                            memo.identifier,
-                            memo.content.replaceRange(startOffset, endOffset, text),
-                            memo.resources,
-                            memo.visibility
+        ) {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .padding(start = 16.dp, end = 16.dp, top = 12.dp)
+                        .fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    // flomo 卡片顶部那行是 12sp 的 color/textSubtle (gray60 #949494)
+                    Text(
+                        MemoTime.short(memo.date),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (showSyncStatus && memo.needsSync) {
+                        Icon(
+                            imageVector = Icons.Outlined.CloudOff,
+                            contentDescription = R.string.memo_sync_pending.string,
+                            modifier = Modifier
+                                .padding(start = 5.dp)
+                                .size(20.dp),
+                            tint = MaterialTheme.colorScheme.error
                         )
                     }
-                },
-                onViewMore = {
-                    onClick(memo)
-                },
-                onTagClick = onTagClick
-            )
+                    if (LocalUserState.current.currentUser?.defaultVisibility != memo.visibility) {
+                        Icon(
+                            memo.visibility.icon,
+                            contentDescription = stringResource(memo.visibility.titleResource),
+                            modifier = Modifier
+                                .padding(start = 5.dp)
+                                .size(20.dp),
+                            tint = MaterialTheme.colorScheme.outline
+                        )
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+
+                MemoContent(
+                    memo,
+                    previewMode = previewMode,
+                    checkboxChange = { checked, startOffset, endOffset ->
+                        scope.launch {
+                            var text = memo.content.substring(startOffset, endOffset)
+                            text = if (checked) {
+                                text.replace("[ ]", "[x]")
+                            } else {
+                                text.replace("[x]", "[ ]")
+                            }
+                            memosViewModel.editMemo(
+                                memo.identifier,
+                                memo.content.replaceRange(startOffset, endOffset, text),
+                                memo.resources,
+                                memo.visibility
+                            )
+                        }
+                    },
+                    onViewMore = {
+                        onClick(memo)
+                    },
+                    onTagClick = onTagClick
+                )
+            }
         }
+
+        MemoActionMenu(
+            memo = memo,
+            expanded = menuExpanded,
+            onDismiss = { menuExpanded = false }
+        )
     }
 }
 
+/**
+ * 单条笔记的动作菜单（flomo 里由长按或详情页右上角 `ic_ellipsis_16` 唤起）。
+ * 只负责菜单本身，触发入口由调用方决定。
+ */
 @Composable
-fun MemosCardActionButton(
+fun MemoActionMenu(
     memo: MemoEntity,
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingItems: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val clipboardManager = context.getSystemService(ClipboardManager::class.java)
     val memosViewModel = LocalMemos.current
@@ -204,29 +222,16 @@ fun MemosCardActionButton(
     var showDeleteDialog by remember { mutableStateOf(false) }
     val memoLabel = stringResource(R.string.memo)
 
-    Box {
-        // 默认 IconButton 是 48dp 见方，在卡片顶上会撑出近 50dp 的空白，
-        // 把一行 12sp 的时间挤到正中，视觉重心全歪了。压到 32dp、图标 18dp、
-        // 降到 onSurfaceVariant，才是 flomo 那种「安静」的密度。
-        IconButton(
-            onClick = { menuExpanded = true },
-            modifier = Modifier.size(32.dp)
-        ) {
-            Icon(
-                Icons.Filled.MoreVert,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+    Box(modifier = modifier) {
+        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+            leadingItems?.invoke(this)
             if (memo.pinned) {
                 DropdownMenuItem(
                     text = { Text(R.string.unpin.string) },
                     onClick = {
                         scope.launch {
                             memosViewModel.updateMemoPinned(memo.identifier, false).suspendOnSuccess {
-                                menuExpanded = false
+                                onDismiss()
                             }
                         }
                     },
@@ -242,7 +247,7 @@ fun MemosCardActionButton(
                     onClick = {
                         scope.launch {
                             memosViewModel.updateMemoPinned(memo.identifier, true).suspendOnSuccess {
-                                menuExpanded = false
+                                onDismiss()
                             }
                         }
                     },
@@ -287,7 +292,7 @@ fun MemosCardActionButton(
                     clipboardManager?.setPrimaryClip(
                         ClipData.newPlainText(memoLabel, memo.content)
                     )
-                    menuExpanded = false
+                    onDismiss()
                 },
                 leadingIcon = {
                     Icon(
@@ -322,7 +327,7 @@ fun MemosCardActionButton(
                 onClick = {
                     scope.launch {
                         memosViewModel.archiveMemo(memo.identifier).suspendOnSuccess {
-                            menuExpanded = false
+                            onDismiss()
                         }
                     }
                 },
@@ -340,7 +345,7 @@ fun MemosCardActionButton(
                 text = { Text(R.string.delete.string) },
                 onClick = {
                     showDeleteDialog = true
-                    menuExpanded = false
+                    onDismiss()
                 },
                 colors = MenuDefaults.itemColors(
                     textColor = MaterialTheme.colorScheme.error,

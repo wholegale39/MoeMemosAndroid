@@ -1,16 +1,15 @@
 package me.mudkip.moememos.ui.component
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,14 +21,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** 一个 tab 的展示数据。 */
+/**
+ * 一个 tab 的展示数据。[iconRes] 为 flomo APK 里还原出的原始图标；
+ * 传 null 表示这个 tab 在 flomo 里没有对应图标（比如「全部」这个视图 flomo 本身没有）。
+ */
 data class FlomoTabItem(
     val label: String,
-    val icon: ImageVector,
+    @DrawableRes val iconRes: Int? = null,
 )
 
 /**
@@ -46,6 +49,7 @@ data class FlomoTabItem(
  * | 图标 | 16dp，与文字间距 6dp |
  * | 文字 | 14sp（`dimen/fontMedium`），颜色 `textRegular` = gray20 #2E2E2E |
  * | 间距 | 首个 marginStart 6dp / 后续 8dp |
+ * | 滚动标志 | `layout_scrollFlags=0x13`、`elevation=0`、`liftOnScroll=true` |
  *
  * 选中态不换文字颜色，只把白底圆角块铺上去——页面底是 #F9F9F9，
  * 白块在灰底上自然浮起，这是 flomo 很关键的一处「安静」。
@@ -56,47 +60,39 @@ fun FlomoTabBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    navigationIcon: (@Composable () -> Unit)? = null,
-    actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .height(64.dp)
-            .padding(horizontal = 4.dp),
+            .height(FlomoTabBarHeight)
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = FlomoTabBarEdgePadding),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        navigationIcon?.invoke()
-
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .horizontalScroll(rememberScrollState())
-                .padding(start = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            tabs.forEachIndexed { index, tab ->
-                FlomoTabCapsule(
-                    item = tab,
-                    selected = index == selectedIndex,
-                    onClick = { onSelect(index) },
-                    leadingSpacing = if (index == 0) 0.dp else 6.dp
-                )
-            }
+        tabs.forEachIndexed { index, tab ->
+            FlomoTabCapsule(
+                item = tab,
+                selected = index == selectedIndex,
+                onClick = { onSelect(index) },
+                leadingSpacing = if (index == 0) 6.dp else 8.dp
+            )
         }
-
-        actions?.let { Row(verticalAlignment = Alignment.CenterVertically, content = it) }
     }
 }
+
+/** HorizontalScrollView 的 `layout_height=64dp`。 */
+val FlomoTabBarHeight = 64.dp
+
+/** 首个胶囊 `layout_marginStart=6dp`，右端再留 12dp 让最后一个不贴边。 */
+private val FlomoTabBarEdgePadding = 0.dp
 
 @Composable
 private fun FlomoTabCapsule(
     item: FlomoTabItem,
     selected: Boolean,
     onClick: () -> Unit,
-    leadingSpacing: androidx.compose.ui.unit.Dp,
+    leadingSpacing: Dp,
 ) {
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -111,13 +107,15 @@ private fun FlomoTabCapsule(
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            imageVector = item.icon,
-            contentDescription = null,
-            modifier = Modifier.size(16.dp),
-            tint = MaterialTheme.colorScheme.onSurface
-        )
-        Spacer(modifier = Modifier.width(6.dp))
+        item.iconRes?.let { res ->
+            Icon(
+                painter = painterResource(res),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+        }
         Text(
             text = item.label,
             style = MaterialTheme.typography.labelLarge,

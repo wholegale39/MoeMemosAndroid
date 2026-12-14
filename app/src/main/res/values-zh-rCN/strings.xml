@@ -184,4 +184,6 @@
     <string name="preview">预览</string>
     <string name="echo_subtitle">那时写下的，和最近写下的，可能说的是同一件事。</string>
     <string name="echo_empty">记录还不够多，攒上几个月再来看看。</string>
+    <string name="memo_detail_title">笔记详情</string>
+    <string name="more">更多</string>
 </resources>

@@ -62,7 +62,9 @@ private const val MaxSelectableVideos = 9
 fun MemoInputPage(
     viewModel: MemoInputViewModel = hiltViewModel(),
     memoIdentifier: String? = null,
-    shareContent: ShareContent? = null
+    shareContent: ShareContent? = null,
+    // flomo 首页输入条右侧的麦克风：进来就起语音识别，省掉一次点击。
+    autoVoice: Boolean = false
 ) {
     val focusRequester = remember { FocusRequester() }
     val coroutineScope = rememberCoroutineScope()
@@ -406,7 +408,11 @@ fun MemoInputPage(
             }
         }
         delay(300)
-        focusRequester.requestFocus()
+        if (autoVoice) {
+            toggleVoiceInput()
+        } else {
+            focusRequester.requestFocus()
+        }
     }
 
     DisposableEffect(Unit) {

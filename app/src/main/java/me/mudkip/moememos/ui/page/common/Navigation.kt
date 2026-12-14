@@ -89,6 +89,10 @@ fun Navigation() {
                     MemoInputPage()
                 }
 
+                composable(RouteName.INPUT_VOICE) {
+                    MemoInputPage(autoVoice = true)
+                }
+
                 composable(RouteName.SHARE) {
                     MemoInputPage(shareContent = shareContent)
                 }

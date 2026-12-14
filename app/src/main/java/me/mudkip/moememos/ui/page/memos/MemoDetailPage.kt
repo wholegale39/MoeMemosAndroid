@@ -3,6 +3,7 @@ package me.mudkip.moememos.ui.page.memos
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -51,7 +52,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
@@ -70,7 +73,7 @@ import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ext.titleResource
 import me.mudkip.moememos.ui.component.MemoContent
 import me.mudkip.moememos.ui.component.MemoShareCardDialog
-import me.mudkip.moememos.ui.component.MemosCardActionButton
+import me.mudkip.moememos.ui.component.MemoActionMenu
 import me.mudkip.moememos.ui.page.common.RouteName
 import me.mudkip.moememos.util.extractCustomTags
 import me.mudkip.moememos.viewmodel.LocalMemos
@@ -103,7 +106,7 @@ fun MemoDetailPage(
     val context = LocalContext.current
     val aiStorage = remember { AiSettingsStorage(context) }
     val aiService = remember { MemoAiService() }
-    var showAiMenu by remember { mutableStateOf(false) }
+    var showActionMenu by remember { mutableStateOf(false) }
     var showShareCard by remember { mutableStateOf(false) }
     var insightLoading by remember { mutableStateOf(false) }
     var insightText by remember { mutableStateOf<String?>(null) }
@@ -117,7 +120,7 @@ fun MemoDetailPage(
 
     fun openInsight() {
         val target = memo ?: return
-        showAiMenu = false
+        showActionMenu = false
         insightText = null
         insightError = null
         insightLoading = true
@@ -137,7 +140,7 @@ fun MemoDetailPage(
 
     fun findConnections() {
         val target = memo ?: return
-        showAiMenu = false
+        showActionMenu = false
         relatedLoading = true
         relatedMessage = null
         aiRelated = emptyList()
@@ -179,57 +182,89 @@ fun MemoDetailPage(
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            // flomo 详情页顶部只有「返回 + 右侧几个图标」，没有标题、
-            // 没有 Elevation，背景和页面同色。M3 的 TopAppBar 会带一条
-            // surface 底色和 64dp 高度，看起来像另一层「应用栏」。
-            Row(
+            // flomo 详情页用的是 `com.flomo.components.CommonTitleBar`：
+            // 48dp 高、背景同页面、**居中标题**（`titleGravity=center_horizontal`）、
+            // 左 `ic_common_title_back`、右只有一颗 `ic_ellipsis_16`。
+            // 之前这里是「返回 + AI + 分享 + ⋮」四颗并排，flomo 只留一颗省略号，
+            // 其他动作全在菜单里。
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.background)
                     .statusBarsPadding()
-                    .height(52.dp)
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .height(48.dp)
+                    .padding(horizontal = 4.dp)
             ) {
-                IconButton(
-                    onClick = { navController.popBackStackIfLifecycleIsResumed(lifecycleOwner) },
-                    modifier = Modifier.size(48.dp)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .size(36.dp, 48.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { navController.popBackStackIfLifecycleIsResumed(lifecycleOwner) }
+                        ),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.AutoMirrored.Outlined.ArrowBack,
+                        painter = painterResource(R.drawable.flomo_ic_common_title_back),
                         contentDescription = R.string.back.string,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                Spacer(modifier = Modifier.weight(1f))
-                Box {
-                    IconButton(onClick = { showAiMenu = true }) {
-                        Icon(
-                            Icons.Outlined.AutoAwesome,
-                            contentDescription = R.string.ai_insight.string
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = showAiMenu,
-                        onDismissRequest = { showAiMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(R.string.ai_insight.string) },
-                            onClick = { openInsight() }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(R.string.ai_related.string) },
-                            onClick = { findConnections() }
-                        )
-                    }
-                }
-                IconButton(onClick = { showShareCard = true }) {
+
+                Text(
+                    text = R.string.memo_detail_title.string,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 56.dp)
+                )
+
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(36.dp, 48.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { showActionMenu = true }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
                     Icon(
-                        Icons.Outlined.Share,
-                        contentDescription = R.string.share_card.string
+                        painter = painterResource(R.drawable.flomo_ic_ellipsis_16),
+                        contentDescription = R.string.more.string,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                memo?.let { MemosCardActionButton(it) }
+
+                memo?.let { m ->
+                    MemoActionMenu(
+                        memo = m,
+                        expanded = showActionMenu,
+                        onDismiss = { showActionMenu = false },
+                        leadingItems = {
+                            DropdownMenuItem(
+                                text = { Text(R.string.ai_insight.string) },
+                                onClick = { showActionMenu = false; openInsight() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(R.string.ai_related.string) },
+                                onClick = { showActionMenu = false; findConnections() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(R.string.share_card.string) },
+                                onClick = { showActionMenu = false; showShareCard = true }
+                            )
+                        }
+                    )
+                }
             }
         }
     ) { innerPadding ->

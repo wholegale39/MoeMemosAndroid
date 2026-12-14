@@ -6,6 +6,7 @@ object RouteName {
     const val ADD_ACCOUNT = "add-account"
     const val LOGIN = "login"
     const val INPUT = "input"
+    const val INPUT_VOICE = "input-voice"
     const val ARCHIVED = "archived"
     const val EDIT = "edit"
     const val TAG = "tag"

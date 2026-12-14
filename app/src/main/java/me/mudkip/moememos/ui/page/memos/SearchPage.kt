@@ -48,6 +48,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
@@ -203,7 +204,7 @@ fun SearchPage(navController: NavHostController) {
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            painter = painterResource(R.drawable.flomo_ic_common_title_back),
                             contentDescription = R.string.back.string,
                             modifier = Modifier.size(24.dp)
                         )

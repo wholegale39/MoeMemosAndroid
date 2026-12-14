@@ -133,4 +133,6 @@
     <string name="app_lock_unavailable_short">此裝置上的系統驗證無法使用。</string>
     <string name="unlock">解鎖</string>
     <string name="open_system_security_settings">開啟系統安全設定</string>
+    <string name="memo_detail_title">筆記詳情</string>
+    <string name="more">更多</string>
 </resources>
