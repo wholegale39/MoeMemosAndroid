@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import me.mudkip.moememos.R
 import me.mudkip.moememos.data.local.entity.ResourceEntity
 import me.mudkip.moememos.data.model.MemoRepresentable
+import me.mudkip.moememos.data.model.ResourceRepresentable
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.page.common.RouteName
@@ -48,7 +49,8 @@ fun MemoContent(
     onViewMore: (() -> Unit)? = null,
     selectable: Boolean = false,
     onTagClick: ((String) -> Unit)? = null,
-    onMemoLinkClick: ((target: String) -> Unit)? = null
+    onMemoLinkClick: ((target: String) -> Unit)? = null,
+    onOpenOriginal: (() -> Unit)? = null,
 ) {
     val rootNavController = LocalRootNavController.current
     val (text, previewed) = remember(memo.content, previewMode) {
@@ -97,7 +99,7 @@ fun MemoContent(
             onMemoLinkClick = handleMemoLinkClick
         )
 
-        MemoResourceContent(memo)
+        MemoResourceContent(memo, onOpenOriginal = onOpenOriginal)
 
         if (previewed && onViewMore != null) {
             Row {
@@ -264,7 +266,10 @@ private fun isPreviewWhitespaceToken(node: ASTNode): Boolean {
 }
 
 @Composable
-fun MemoResourceContent(memo: MemoRepresentable) {
+fun MemoResourceContent(
+    memo: MemoRepresentable,
+    onOpenOriginal: (() -> Unit)? = null,
+) {
     val cols = 3
     val context = LocalContext.current
     val imageList = memo.resources.filter { it.mimeType?.startsWith("image/") == true }
@@ -305,6 +310,21 @@ fun MemoResourceContent(memo: MemoRepresentable) {
         }
     }
     memo.resources.filterNot { it.mimeType?.startsWith("image/") == true }.forEach { resource ->
-        Attachment(resource)
+        // 语音是卡片内嵌播放器（flomo 的语音条），其余附件还是 chips
+        if (resource.isAudio()) {
+            FlomoAudioRow(resource, onOpenOriginal = onOpenOriginal)
+        } else {
+            Attachment(resource)
+        }
     }
+}
+
+private val audioExtensions = setOf("m4a", "mp3", "aac", "amr", "wav", "ogg", "opus", "flac", "3gp")
+
+/** 语音判定的兜底：有些 memos 服务端上传的音频 mimeType 是空的，只能看扩展名。 */
+internal fun ResourceRepresentable.isAudio(): Boolean {
+    val mime = mimeType?.lowercase().orEmpty()
+    if (mime.startsWith("audio/")) return true
+    if (mime.isNotEmpty() && !mime.startsWith("application/octet-stream")) return false
+    return filename.substringAfterLast('.', "").lowercase() in audioExtensions
 }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 侧边栏「全部笔记」选中态左侧的四格图标 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M4.6,4.6h5.2v5.2h-5.2zM14.2,4.6h5.2v5.2h-5.2zM4.6,14.2h5.2v5.2h-5.2zM14.2,14.2h5.2v5.2h-5.2z"
+        android:fillColor="#FF2E2E2E" />
+</vector>

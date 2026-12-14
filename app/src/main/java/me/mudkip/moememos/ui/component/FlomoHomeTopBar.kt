@@ -5,6 +5,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -31,8 +38,8 @@ import me.mudkip.moememos.R
  * | 右侧 `ic_lucide_search` | 36dp，`layout_marginRight=4dp` |
  * | 背景 | 与页面同色，elevation 0 |
  *
- * 关键差异：flomo 这条顶栏**没有标题文字**。页面身份靠下面的胶囊栏和列表本身表达，
- * 所以之前的「MoeMemos / 搜索框」那种标题行是不存在的。
+ * 标题是**品牌词 + 下拉箭头**（`flomo ⌄`），点开是工作区/账号切换，
+ * 不是普通标题文字，所以字号小、粗体、和箭头挨得很近。
  *
  * 图标全部来自 APK 里还原出的原始矢量资源（`res/drawable/flomo_*`），
  * 不是用 Material 图标近似替代。
@@ -42,6 +49,8 @@ fun FlomoHomeTopBar(
     onMenuClick: (() -> Unit)?,
     onSearchClick: () -> Unit,
     modifier: Modifier = Modifier,
+    title: String? = null,
+    onTitleClick: (() -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Row(
@@ -71,6 +80,34 @@ fun FlomoHomeTopBar(
             }
         } else {
             Box(modifier = Modifier.width(FlomoHomeTopBarSideInset))
+        }
+
+        if (title != null) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(enabled = onTitleClick != null) { onTitleClick?.invoke() }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (onTitleClick != null) {
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(
+                        painter = painterResource(R.drawable.flomo_ic_chevron_down),
+                        contentDescription = null,
+                        modifier = Modifier.size(12.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
 
         Box(modifier = Modifier.weight(1f))

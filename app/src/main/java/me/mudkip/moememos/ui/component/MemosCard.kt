@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -163,6 +166,23 @@ fun MemosCard(
                         )
                     }
                     Spacer(modifier = Modifier.weight(1f))
+                    // flomo 卡片右上角确实有一个 16dp 的「…」，点开是同一套动作菜单。
+                    // 之前那版把它当成「M3 列表才有的东西」删掉了，是看漏了：
+                    // flomo 卡片没有任何常驻按钮，但「…」是例外。
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { menuExpanded = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.flomo_ic_ellipsis_16),
+                            contentDescription = R.string.more.string,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 MemoContent(
@@ -187,7 +207,8 @@ fun MemosCard(
                     onViewMore = {
                         onClick(memo)
                     },
-                    onTagClick = onTagClick
+                    onTagClick = onTagClick,
+                    onOpenOriginal = { onClick(memo) }
                 )
             }
         }

@@ -10,6 +10,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
@@ -17,6 +18,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -71,8 +73,12 @@ fun Markdown(
     val h6TextStyle = withOptionalTextAlign(MaterialTheme.typography.titleSmall)
     val uriHandler = LocalUriHandler.current
     val tagLinkStyle = TextLinkStyles(
+        // flomo 的标签是浅蓝色块 + 中蓝文字，不是主色绿文字。SpanStyle 画不出圆角，
+        // 但一块淡底已经能让「#标签」从正文里跳出来，和 flomo 的视觉位置一致。
         style = SpanStyle(
-            color = MaterialTheme.colorScheme.primary,
+            color = Color(0xFF3D6FE5),
+            background = Color(0xFFEDF2FF),
+            fontWeight = FontWeight.Medium,
         )
     )
     val tagLinkListener = remember(uriHandler, onTagClick) {

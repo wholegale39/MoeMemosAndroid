@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 侧边栏右上角第二个图标：六边形（flomo 里是「外观 / 主题」入口） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M12,3.4L18.9,7.3V15.1L12,19.0L5.1,15.1V7.3Z"
+        android:strokeColor="#FF2E2E2E"
+        android:strokeWidth="1.6"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+</vector>

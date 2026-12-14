@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import me.mudkip.moememos.R
+import me.mudkip.moememos.data.local.entity.MemoEntity
 import me.mudkip.moememos.data.model.Account
 import me.mudkip.moememos.data.model.MemoEditGesture
 import me.mudkip.moememos.data.model.Settings
@@ -58,6 +59,10 @@ fun MemosList(
     additionalBottomPadding: Dp = 16.dp,
     onRefresh: (suspend () -> Unit)? = null,
     onTagClick: ((String) -> Unit)? = null,
+    // flomo 首页卡片自己带时间戳，卡片之间没有「今天 / 昨天」分隔条；
+    // 这里是给「那年今日」这类没法用时间区间表达的过滤留的口子。
+    showDayHeaders: Boolean = true,
+    predicate: ((MemoEntity) -> Boolean)? = null,
 ) {
     val context = LocalContext.current
     val navController = LocalRootNavController.current
@@ -73,7 +78,9 @@ fun MemosList(
     val scope = rememberCoroutineScope()
     var isRefreshing by remember { mutableStateOf(false) }
     var syncAlert by remember { mutableStateOf<PullRefreshSyncAlert?>(null) }
-    val filteredMemos = remember(viewModel.memos.toList(), tag, searchString, timeRangeStart, typeFilter) {
+    val filteredMemos = remember(
+        viewModel.memos.toList(), tag, searchString, timeRangeStart, typeFilter, predicate
+    ) {
         val pinned = viewModel.memos.filter { it.pinned }
         val nonPinned = viewModel.memos.filter { !it.pinned }
         var fullList = pinned + nonPinned
@@ -103,10 +110,14 @@ fun MemosList(
             fullList = fullList.filter { typeFilter.matches(it) }
         }
 
+        predicate?.let { filter ->
+            fullList = fullList.filter { filter(it) }
+        }
+
         fullList
     }
     val anyFilterActive = tag != null || !searchString.isNullOrEmpty() ||
-        timeRangeStart != null || typeFilter != SearchTypeFilter.ALL
+        timeRangeStart != null || typeFilter != SearchTypeFilter.ALL || predicate != null
     var listTopId: String? by rememberSaveable {
         mutableStateOf(null)
     }
@@ -166,7 +177,7 @@ fun MemosList(
             var lastDayHeader: String? = null
             filteredMemos.forEach { memo ->
                 val dayHeader = dayGroupHeader(memo.date)
-                if (dayHeader != lastDayHeader) {
+                if (showDayHeaders && dayHeader != lastDayHeader) {
                     lastDayHeader = dayHeader
                     item(key = "day_$dayHeader") {
                         Text(

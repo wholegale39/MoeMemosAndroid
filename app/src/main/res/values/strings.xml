@@ -232,6 +232,8 @@
     <string name="search_type_all">全部</string>
     <string name="search_type_image">图片</string>
     <string name="search_type_link">链接</string>
+    <string name="search_type_video">视频</string>
+    <string name="search_type_audio">语音</string>
     <string name="search_type_attachment">附件</string>
     <string name="search_type_untagged">未加标签</string>
     <string name="rename_tag">重命名标签</string>
@@ -325,4 +327,39 @@
     <string name="random_walk_time_days_ago">%1$d 天前</string>
     <string name="random_walk_count">%1$d 条笔记</string>
     <string name="random_walk_hint">拖动探索，点节点看笔记</string>
+
+    <!-- 搜索页（对照 flomo 快捷搜索） -->
+    <string name="quick_search">快捷搜索</string>
+    <string name="quick_search_untagged">无标签</string>
+    <string name="quick_search_link">有链接</string>
+    <string name="quick_search_image">有图片</string>
+    <string name="quick_search_video">有视频</string>
+    <string name="quick_search_audio">有语音</string>
+    <string name="quick_search_this_day">那年今日</string>
+    <string name="find_with_agent">用 Agent 找笔记</string>
+    <string name="agent_search_title">用 Agent 找笔记</string>
+    <string name="agent_search_hint">比如：上个月关于投资的想法</string>
+    <string name="search_filter_title">筛选</string>
+    <string name="reset">重置</string>
+    <!-- 侧边栏（对照 flomo 抽屉） -->
+    <string name="upgrade_pro">升级 PRO</string>
+    <string name="drawer_stat_memos">笔记</string>
+    <string name="drawer_stat_tags">标签</string>
+    <string name="drawer_stat_days">天</string>
+    <string name="drawer_all_memos">全部笔记</string>
+    <string name="drawer_wechat_input">微信输入</string>
+    <string name="drawer_ai_agent">AI Agent</string>
+    <string name="drawer_add_widget">添加小部件</string>
+    <string name="drawer_add_widget_done">已添加到桌面</string>
+    <string name="drawer_pinned_tags">置顶标签</string>
+    <string name="drawer_more">更多</string>
+    <string name="beta_tag" translatable="false">BETA</string>
+
+    <!-- 卡片与发送 -->
+    <string name="memo_original">原文</string>
+    <string name="composer_placeholder">现在的想法是…</string>
+    <string name="composer_more_tools">更多工具</string>
+    <string name="composer_bold">加粗</string>
+    <string name="audio_play">播放</string>
+    <string name="audio_pause">暂停</string>
 </resources>
