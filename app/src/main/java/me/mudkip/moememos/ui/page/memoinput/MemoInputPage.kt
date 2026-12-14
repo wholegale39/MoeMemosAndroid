@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -274,6 +275,9 @@ fun MemoInputPage(
 
     Scaffold(
         modifier = Modifier.imePadding(),
+        // 编辑器整屏用白色，和首页的 #F9F9F9 区分开：写东西的时候是一张纸，
+        // 不是一叠卡片。
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             MemoInputTopBar(
                 isEditMode = memo != null,

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -27,7 +28,10 @@ import androidx.compose.material3.ShapeDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -149,25 +154,32 @@ fun SearchPage(navController: NavHostController) {
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background,
+                scrolledContainerColor = MaterialTheme.colorScheme.background
+            ),
                 title = {
-                    OutlinedTextField(
+                    // 原来把 OutlinedTextField 塞进 TopAppBar 的 title 里：描边 +
+                    // ExtraLarge 圆角 + 返回箭头挤在框内，是标准的「表单搜索框」。
+                    // flomo 的搜索是无描边的实心胶囊，返回键独立在左边。
+                    TextField(
                         modifier = Modifier
-                            .padding(end = 15.dp)
+                            .padding(end = 12.dp)
                             .fillMaxWidth()
                             .focusRequester(focusRequester),
                         value = searchText,
                         onValueChange = { searchText = it },
                         singleLine = true,
                         placeholder = { Text(R.string.search.string) },
-                        shape = ShapeDefaults.ExtraLarge,
-                        leadingIcon = {
-                            IconButton(onClick = { navController.popBackStackIfLifecycleIsResumed(lifecycleOwner) }) {
-                                Icon(
-                                    Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = R.string.back.string
-                                )
-                            }
-                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent,
+                            cursorColor = MaterialTheme.colorScheme.primary,
+                        ),
                         trailingIcon = {
                             IconButton(onClick = { runAiSearch() }, enabled = !aiLoading) {
                                 if (aiLoading) {
@@ -184,6 +196,18 @@ fun SearchPage(navController: NavHostController) {
                             }
                         }
                     )
+                },
+                navigationIcon = {
+                    IconButton(
+                        onClick = { navController.popBackStackIfLifecycleIsResumed(lifecycleOwner) },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ArrowBack,
+                            contentDescription = R.string.back.string,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                 }
             )
         },

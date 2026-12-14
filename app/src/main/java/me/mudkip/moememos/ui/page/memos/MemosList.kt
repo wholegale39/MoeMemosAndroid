@@ -36,6 +36,7 @@ import me.mudkip.moememos.data.model.MemoEditGesture
 import me.mudkip.moememos.data.model.Settings
 import me.mudkip.moememos.ext.settingsDataStore
 import me.mudkip.moememos.ext.string
+import me.mudkip.moememos.ui.component.EmptyMemosHint
 import me.mudkip.moememos.ui.component.MemosCard
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.util.edgeToEdgeContentPadding
@@ -155,6 +156,11 @@ fun MemosList(
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp, vertical = 24.dp)
                     )
+                }
+            }
+            if (filteredMemos.isEmpty() && !anyFilterActive) {
+                item(key = "empty_state") {
+                    EmptyMemosHint(modifier = Modifier.fillParentMaxSize())
                 }
             }
             var lastDayHeader: String? = null

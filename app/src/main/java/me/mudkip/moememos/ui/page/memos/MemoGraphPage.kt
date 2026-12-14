@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -127,6 +128,10 @@ fun MemoGraphPage(navController: NavHostController) {
     Scaffold(
         topBar = {
             TopAppBar(
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background,
+                scrolledContainerColor = MaterialTheme.colorScheme.background
+            ),
                 title = { Text(text = R.string.memo_graph.string) },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStackIfLifecycleIsResumed(lifecycleOwner) }) {

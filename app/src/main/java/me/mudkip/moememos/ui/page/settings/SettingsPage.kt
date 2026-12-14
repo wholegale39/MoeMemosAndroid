@@ -152,6 +152,10 @@ fun SettingsPage(
             .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeTopAppBar(
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background,
+                scrolledContainerColor = MaterialTheme.colorScheme.background
+            ),
                 title = { Text(text = R.string.settings.string) },
                 navigationIcon = {
                     IconButton(onClick = {

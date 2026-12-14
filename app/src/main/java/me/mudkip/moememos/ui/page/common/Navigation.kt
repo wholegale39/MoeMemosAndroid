@@ -55,7 +55,9 @@ fun Navigation() {
     CompositionLocalProvider(LocalRootNavController provides navController) {
         MoeMemosTheme {
             NavHost(
-                modifier = Modifier.background(MaterialTheme.colorScheme.surface),
+                // 之前这里是 surface（纯白）。页面本身是 #F9F9F9，转场的那一瞬间
+                // 底层 NavHost 会透出白色，切页时闪一下。
+                modifier = Modifier.background(MaterialTheme.colorScheme.background),
                 navController = navController,
                 startDestination = RouteName.MEMOS,
                 enterTransition = {

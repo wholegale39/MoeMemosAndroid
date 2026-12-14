@@ -2,6 +2,7 @@ package me.mudkip.moememos.ui.page.memoinput
 
 import android.content.ClipData
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -10,14 +11,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -49,6 +54,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,6 +68,7 @@ import androidx.compose.ui.draganddrop.DragAndDropTarget
 import androidx.compose.ui.draganddrop.mimeTypes
 import androidx.compose.ui.draganddrop.toAndroidDragEvent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
@@ -83,7 +90,6 @@ import me.mudkip.moememos.ui.component.InputImage
 import me.mudkip.moememos.ui.component.InputVideo
 import me.mudkip.moememos.viewmodel.MemoInputViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MemoInputTopBar(
     isEditMode: Boolean,
@@ -91,28 +97,32 @@ internal fun MemoInputTopBar(
     onClose: () -> Unit,
     onSubmit: () -> Unit
 ) {
-    TopAppBar(
-        title = {
-            if (isEditMode) {
-                Text(R.string.edit.string)
-            } else {
-                Text(R.string.compose.string)
-            }
-        },
-        navigationIcon = {
-            IconButton(onClick = onClose) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close))
-            }
-        },
-        actions = {
-            IconButton(
-                enabled = canSubmit,
-                onClick = onSubmit
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.post))
-            }
+    // flomo 的编辑器顶部是一条安静的行：左边一个 ✕，右边一个文字提交。
+    // 没有标题、没有底色差、没有 elevation——编辑这件事本身不需要「应用栏」。
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .statusBarsPadding()
+            .height(52.dp)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
+            Icon(
+                Icons.Filled.Close,
+                contentDescription = stringResource(R.string.close),
+                modifier = Modifier.size(24.dp)
+            )
         }
-    )
+        Spacer(modifier = Modifier.weight(1f))
+        TextButton(onClick = onSubmit, enabled = canSubmit) {
+            Text(
+                text = stringResource(R.string.post),
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
 }
 
 @Composable
@@ -162,7 +172,15 @@ internal fun MemoInputBottomBar(
 ) {
     val scrollState = rememberScrollState()
 
-    BottomAppBar {
+    // 不用 BottomAppBar：它固定 80dp 高并铺一层 surface 底色，在通栏编辑区下面
+    // 会切出一条「工具栏」。flomo 这里就是一排 48dp 图标，和页面同色。
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surface)
+            .navigationBarsPadding()
+            .padding(horizontal = 4.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
@@ -364,39 +382,36 @@ internal fun MemoInputEditor(
                 }
             )
     ) {
-        // flomo 的输入区是 drawable/bg_input_card_stroke：实心底 + 0.5dp 描边 +
-        // dimen/inputCardCornerRadius = 18dp 圆角，文字 14sp/15sp，没有浮动 label。
-        // 之前用 OutlinedTextField + label，会呈现 Material 表单那种「框 + 标签浮起」的效果，
-        // 跟卡片式的记录工具气质完全不同。
-        TextField(
+    // flomo 的编辑区是通栏的：没有框、没有圆角、没有容器底色和输入框内边距，
+    // 文字直接从左边距开始，铺满整屏。之前用 TextField（哪怕去掉了 indicator）
+    // 仍带着 M3 的 16dp 内边距和 56dp 最小高度，看起来像一张「表单卡片」。
+    // BasicTextField 才是无装饰的原始文本画布。
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .weight(1f)
+    ) {
+        if (text.text.isEmpty()) {
+            Text(
+                text = R.string.any_thoughts.string,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        BasicTextField(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
-                .weight(1f)
+                .fillMaxSize()
                 .focusRequester(focusRequester),
             value = text,
-            placeholder = {
-                Text(
-                    R.string.any_thoughts.string,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            },
             onValueChange = onTextChange,
             textStyle = MaterialTheme.typography.bodyLarge.copy(
                 color = MaterialTheme.colorScheme.onSurface
             ),
-            shape = RoundedCornerShape(18.dp),
-            colors = TextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surface,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                focusedIndicatorColor = Color.Transparent,
-                unfocusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent,
-                cursorColor = MaterialTheme.colorScheme.primary,
-            ),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
         )
+    }
 
         if (imageResources.isNotEmpty()) {
             LazyRow(

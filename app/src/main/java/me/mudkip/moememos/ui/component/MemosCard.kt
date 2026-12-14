@@ -125,7 +125,9 @@ fun MemosCard(
         Column {
             Row(
                 modifier = Modifier
-                    .padding(start = 16.dp)
+                    // 时间行原来是零上边距，被右侧 32dp 的 ⋮ 按钮硬撑出高度，
+                    // 时间看起来贴着头。flomo 卡片里这一行上方留了 12dp。
+                    .padding(start = 16.dp, top = 12.dp)
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {

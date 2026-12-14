@@ -1,18 +1,15 @@
 package me.mudkip.moememos.ui.page.memos
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.LabelOff
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Notes
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.Icon
@@ -24,11 +21,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
@@ -37,6 +35,8 @@ import me.mudkip.moememos.R
 import me.mudkip.moememos.data.model.Account
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ui.component.FlomoComposerBar
+import me.mudkip.moememos.ui.component.FlomoTabBar
+import me.mudkip.moememos.ui.component.FlomoTabItem
 import me.mudkip.moememos.ui.component.SyncStatusBadge
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.page.common.RouteName
@@ -59,6 +59,19 @@ fun MemosHomePage(
     val syncStatus by memosViewModel.syncStatus.collectAsState()
 
     var syncAlert by remember { mutableStateOf<HomeSyncAlert?>(null) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+
+    // flomo 顶部那排胶囊不只是导航，切换的是「视图」。这里映射到
+    // SearchTypeFilter 的五种内容类型，切换时列表就地过滤，不换页面。
+    val filters = SearchTypeFilter.entries
+    val tabs = listOf(
+        FlomoTabItem(R.string.search_type_all.string, Icons.Outlined.Notes),
+        FlomoTabItem(R.string.search_type_image.string, Icons.Outlined.Image),
+        FlomoTabItem(R.string.search_type_link.string, Icons.Outlined.Link),
+        FlomoTabItem(R.string.search_type_attachment.string, Icons.Outlined.AttachFile),
+        FlomoTabItem(R.string.search_type_untagged.string, Icons.Outlined.LabelOff),
+    )
+    val typeFilter = filters[selectedTab.coerceIn(0, filters.lastIndex)]
 
     suspend fun requestManualSync() {
         when (val result = memosViewModel.refreshMemos()) {
@@ -74,60 +87,51 @@ fun MemosHomePage(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        // flomo 首页没有 TopAppBar：顶部只有一条 52dp 的安静标题行，
-        // 大标题 + Elevation 的 M3 TopAppBar 会有很重的「应用栏」感。
         topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
-                    .statusBarsPadding()
-                    .height(52.dp)
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (drawerState != null) {
+            FlomoTabBar(
+                tabs = tabs,
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it },
+                navigationIcon = if (drawerState != null) {
+                    {
+                        IconButton(
+                            onClick = { scope.launch { drawerState.open() } },
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Menu,
+                                contentDescription = R.string.menu.string,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                } else {
+                    null
+                },
+                actions = {
+                    if (currentAccount !is Account.Local) {
+                        SyncStatusBadge(
+                            syncing = syncStatus.syncing,
+                            unsyncedCount = syncStatus.unsyncedCount,
+                            onSync = {
+                                scope.launch {
+                                    requestManualSync()
+                                }
+                            }
+                        )
+                    }
                     IconButton(
-                        onClick = { scope.launch { drawerState.open() } },
+                        onClick = { navController.navigate(RouteName.SEARCH) },
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
-                            Icons.Filled.Menu,
-                            contentDescription = R.string.menu.string,
+                            Icons.Filled.Search,
+                            contentDescription = R.string.search.string,
                             modifier = Modifier.size(24.dp)
                         )
                     }
-                } else {
-                    Spacer(modifier = Modifier.width(12.dp))
                 }
-                Text(
-                    text = R.string.memos.string,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f)
-                )
-                if (currentAccount !is Account.Local) {
-                    SyncStatusBadge(
-                        syncing = syncStatus.syncing,
-                        unsyncedCount = syncStatus.unsyncedCount,
-                        onSync = {
-                            scope.launch {
-                                requestManualSync()
-                            }
-                        }
-                    )
-                }
-                IconButton(
-                    onClick = { navController.navigate(RouteName.SEARCH) },
-                    modifier = Modifier.size(48.dp)
-                ) {
-                    Icon(
-                        Icons.Filled.Search,
-                        contentDescription = R.string.search.string,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-            }
+            )
         },
 
         // flomo 的核心输入入口是这条常驻的浮动输入条，而不是右下角的 FAB。
@@ -144,6 +148,7 @@ fun MemosHomePage(
                 lazyListState = listState,
                 contentPadding = innerPadding,
                 additionalBottomPadding = MemoListComposerAvoidancePadding,
+                typeFilter = typeFilter,
                 onRefresh = { requestManualSync() },
                 onTagClick = { tag ->
                     navController.navigate("${RouteName.TAG}/${URLEncoder.encode(tag, "UTF-8")}") {
