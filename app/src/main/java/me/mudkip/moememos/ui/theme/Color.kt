@@ -72,11 +72,14 @@ val md_theme_light_onError = Color(0xFFFFFFFF)
 val md_theme_light_errorContainer = red90
 val md_theme_light_onErrorContainer = Color(0xFF251E1E)
 val md_theme_light_background = gray99
-val md_theme_light_onBackground = almostBlack
+// flomo 的正文色其实是 color/textRegular -> color/gray20 = #2E2E2E，不是 almost_black。
+// 卡片背景纯白，正文用 #2E2E2E 才不刺眼；#11181D 那种近黑是标题/图标才用的。
+val md_theme_light_onBackground = gray20
 val md_theme_light_surface = Color(0xFFFFFFFF)
-val md_theme_light_onSurface = almostBlack
+val md_theme_light_onSurface = gray20
 val md_theme_light_surfaceVariant = gray95
-val md_theme_light_onSurfaceVariant = Color(0xFF454545)
+// color/textSubtle -> color/gray60 = #949494
+val md_theme_light_onSurfaceVariant = gray60
 val md_theme_light_outline = gray80
 val md_theme_light_outlineVariant = gray90
 val md_theme_light_surfaceContainerLowest = Color(0xFFFFFFFF)

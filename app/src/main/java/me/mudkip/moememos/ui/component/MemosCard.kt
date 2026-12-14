@@ -76,8 +76,10 @@ fun MemosCard(
     val rootNavController = LocalRootNavController.current
     val scope = rememberCoroutineScope()
 
+    // flomo 首页卡片：RecyclerView 横向留 12dp（dimen/homeMemoSpacing），卡片之间 8dp
+    // （dimen/memoCardVerticalInset）。这里各取一半做 padding，视觉间距就对上了。
     val cardModifier = Modifier
-        .padding(horizontal = 15.dp, vertical = 10.dp)
+        .padding(horizontal = 12.dp, vertical = 4.dp)
         .fillMaxWidth()
         .combinedClickable(
             onClick = {
@@ -105,28 +107,32 @@ fun MemosCard(
 
     Card(
         modifier = cardModifier,
-        shape = RoundedCornerShape(16.dp),
+        // dimen/cornerRadiusLarge = 12dp，flomo 的 drawable/bg_card 就是 solid + corners 12dp，
+        // 没有描边也没有阴影。之前 16dp 圆角 + 0.5dp 灰边会显得像「表单块」，不是卡片。
+        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface,
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        // 置顶才描边，普通卡片靠背景层次区分（页面 #F9F9F9 / 卡片 #FFFFFF）
         border = if (memo.pinned) {
             BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
         } else {
-            BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+            null
         }
     ) {
         Column {
             Row(
                 modifier = Modifier
-                    .padding(start = 15.dp)
+                    .padding(start = 16.dp)
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // flomo 卡片顶部那行是 12sp 的 color/textSubtle (gray60 #949494)
                 Text(
                     MemoTime.short(memo.date),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (showSyncStatus && memo.needsSync) {
                     Icon(
@@ -196,8 +202,19 @@ fun MemosCardActionButton(
     val memoLabel = stringResource(R.string.memo)
 
     Box {
-        IconButton(onClick = { menuExpanded = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = null)
+        // 默认 IconButton 是 48dp 见方，在卡片顶上会撑出近 50dp 的空白，
+        // 把一行 12sp 的时间挤到正中，视觉重心全歪了。压到 32dp、图标 18dp、
+        // 降到 onSurfaceVariant，才是 flomo 那种「安静」的密度。
+        IconButton(
+            onClick = { menuExpanded = true },
+            modifier = Modifier.size(32.dp)
+        ) {
+            Icon(
+                Icons.Filled.MoreVert,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             if (memo.pinned) {

@@ -85,7 +85,8 @@ fun MemoContent(
     }
 
     Column(
-        modifier = Modifier.padding(start = 15.dp, end = 15.dp, bottom = 10.dp)
+        // flomo 卡片内容边距：左右 16dp、下 14dp（布局 1n/h21.xml 里的 paddingLeft/Right/Top/Bottom）
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
     ) {
         Markdown(
             text,
