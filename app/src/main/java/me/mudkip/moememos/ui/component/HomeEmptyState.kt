@@ -109,25 +109,31 @@ fun HomeEmptyState(
                 )
             }
 
-            if (syncing || failed) {
-                Spacer(modifier = Modifier.height(20.dp))
+            // 云账号的空列表永远给出「重试 + 从服务器重建」：本地空了但同步没报错
+            // 恰恰是最需要重建的情况（远端 filter 失效时同步会"成功"返回空）。
+            if (canRebuild && !syncing) {
+                Spacer(Modifier.height(20.dp))
                 EmptyStateButton(
                     label = R.string.home_empty_retry.string,
                     onClick = onRetry,
-                    enabled = !syncing,
                 )
-                if (canRebuild && !syncing) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = R.string.home_empty_rebuild.string,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { showRebuildConfirm = true }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                    )
-                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = R.string.home_empty_rebuild.string,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { showRebuildConfirm = true }
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            } else if (syncing) {
+                Spacer(Modifier.height(20.dp))
+                EmptyStateButton(
+                    label = R.string.home_empty_retry.string,
+                    onClick = onRetry,
+                    enabled = false,
+                )
             }
         }
     }
