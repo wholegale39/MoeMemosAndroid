@@ -20,5 +20,7 @@ object RouteName {
     const val STATS = "stats"
     const val ARCHIVE_BROWSE = "archive-browse"
     const val MEMO_GRAPH = "memo-graph"
+    const val AI_INSIGHT = "ai-insight"
+    const val RANDOM_WALK = "random-walk"
     const val TRASH = "trash"
 }

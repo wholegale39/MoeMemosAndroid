@@ -37,6 +37,28 @@ class MemoAiService(private val llm: LlmService = LlmService()) {
         return llm.transform(settings, INSIGHT_SYSTEM, memoBlock(memo))
     }
 
+    /**
+     * flomo 的「AI 洞察」：不是看单条笔记，而是把一段时间里的一批笔记当成一个整体，
+     * 让模型说出这段时间在反复关心什么。返回的是可直接展示的纯文本，
+     * 首行作为标题（`【标题】` 形式也兼容），其余作为正文段落。
+     */
+    suspend fun insightForRange(
+        settings: AiSettings,
+        memos: List<MemoRepresentable>,
+        rangeLabel: String,
+    ): String {
+        if (memos.isEmpty()) throw IllegalArgumentException("No memos in range")
+        val input = buildString {
+            appendLine("时间范围：$rangeLabel")
+            appendLine("笔记数量：${memos.size}")
+            appendLine()
+            memos.take(MAX_RANGE_MEMOS).forEachIndexed { index, memo ->
+                appendLine("${index + 1} | ${dateOf(memo.date)} | ${preview(memo.content)}")
+            }
+        }
+        return llm.transform(settings, RANGE_INSIGHT_SYSTEM, input)
+    }
+
     suspend fun related(
         settings: AiSettings,
         memo: MemoRepresentable,
@@ -148,6 +170,7 @@ class MemoAiService(private val llm: LlmService = LlmService()) {
         private const val MAX_RELATED = 5
         private const val MAX_MEMO_CHARS = 2000
         private const val PREVIEW_CHARS = 90
+        private const val MAX_RANGE_MEMOS = 120
         private val DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd")
         private val TAG_REGEX = Regex("#[\\p{L}\\p{N}_\\-/]+")
         private val SEARCH_TYPES = setOf("all", "image", "link", "attachment", "untagged")
@@ -156,6 +179,17 @@ class MemoAiService(private val llm: LlmService = LlmService()) {
             你是一位安静、敏锐的笔记观察者。用户会给你一条他自己写过的笔记（可能很短）。
             请用与笔记相同的语言，说出三件事：这条笔记真正在意的什么；它背后可能没说出口的处境；一句温和、不说教的提醒。
             要求：不超过 120 字，用连贯的一段话，不要分点，不要复述原文，不要编造笔记里没有的事实。
+        """.trimIndent()
+
+        private val RANGE_INSIGHT_SYSTEM = """
+            你是一位安静、敏锐的笔记观察者。用户会给你一段时间内他自己写的一批笔记，
+            每行是「序号 | 日期 | 内容摘要」。
+            请用与笔记相同的语言，写一段属于这段时间的洞察，包含三件事：
+            这段时间在反复关心什么；有什么变化或反复出现的情绪；一句温和、不说教的提醒。
+            要求：
+            - 第一行只写一个 8 字以内的短标题，不要加「标题：」之类的字样。
+            - 空一行，然后写正文，不超过 200 字，分 2~3 个自然段，不要用列表符号。
+            - 不要复述原文，不要编造笔记里没有的事实，不要用「您」。
         """.trimIndent()
 
         private val RELATED_SYSTEM = """

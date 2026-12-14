@@ -232,6 +232,19 @@ class MemosViewModel @Inject constructor(
         }
     }
 
+    /** 「AI 洞察 → 存为笔记」用的最小创建接口，成功后直接把新笔记插到列表最前面。 */
+    suspend fun createMemo(content: String, tags: List<String> = emptyList()): ApiResponse<MemoEntity> = withContext(viewModelScope.coroutineContext) {
+        memoService.getRepository().createMemo(
+            content = content,
+            visibility = MemoVisibility.PRIVATE,
+            resources = emptyList(),
+            tags = tags,
+        ).suspendOnSuccess {
+            memos.add(0, data)
+            WidgetUpdater.updateWidgets(appContext)
+        }
+    }
+
     suspend fun archiveMemo(memoIdentifier: String) = withContext(viewModelScope.coroutineContext) {
         memoService.getRepository().archiveMemo(memoIdentifier).suspendOnSuccess {
             memos.removeIf { it.identifier == memoIdentifier }

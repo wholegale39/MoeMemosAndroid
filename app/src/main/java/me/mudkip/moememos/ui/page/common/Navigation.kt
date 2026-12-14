@@ -38,7 +38,9 @@ import me.mudkip.moememos.ui.page.memos.TagMemoPage
 import me.mudkip.moememos.ui.page.memos.DailyReviewPage
 import me.mudkip.moememos.ui.page.memos.StatsPage
 import me.mudkip.moememos.ui.page.memos.ArchiveBrowsePage
+import me.mudkip.moememos.ui.page.memos.AiInsightPage
 import me.mudkip.moememos.ui.page.memos.MemoGraphPage
+import me.mudkip.moememos.ui.page.memos.RandomWalkPage
 import me.mudkip.moememos.ui.page.memos.TrashPage
 import me.mudkip.moememos.ui.page.resource.ResourceListPage
 import me.mudkip.moememos.ui.page.settings.SettingsPage
@@ -131,6 +133,14 @@ fun Navigation() {
 
                 composable(RouteName.MEMO_GRAPH) {
                     MemoGraphPage(navController = navController)
+                }
+
+                composable(RouteName.AI_INSIGHT) {
+                    AiInsightPage(navController = navController)
+                }
+
+                composable(RouteName.RANDOM_WALK) {
+                    RandomWalkPage(navController = navController)
                 }
 
                 composable(RouteName.TRASH) {

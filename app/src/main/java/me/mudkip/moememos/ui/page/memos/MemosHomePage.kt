@@ -11,13 +11,12 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.launch
@@ -26,10 +25,11 @@ import me.mudkip.moememos.data.model.Account
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ui.component.FlomoComposerBar
 import me.mudkip.moememos.ui.component.FlomoHomeTopBar
-import me.mudkip.moememos.ui.component.FlomoTabBar
-import me.mudkip.moememos.ui.component.FlomoTabItem
+import me.mudkip.moememos.ui.component.FlomoFeatureBar
+import me.mudkip.moememos.ui.component.FlomoFeatureEntry
 import me.mudkip.moememos.ui.component.SyncStatusBadge
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
+import me.mudkip.moememos.ui.component.FlomoReviewMarks
 import me.mudkip.moememos.ui.page.common.RouteName
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
@@ -50,24 +50,22 @@ fun MemosHomePage(
     val syncStatus by memosViewModel.syncStatus.collectAsState()
 
     var syncAlert by remember { mutableStateOf<HomeSyncAlert?>(null) }
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    val context = LocalContext.current
 
-    // flomo 顶部那排胶囊切换的是「视图」。这里映射到 SearchTypeFilter 的内容类型，
-    // 切换时列表就地过滤，不换页面。图标全部用 APK 里还原的原始资产：
-    // 有图片 = icon_search_image、有链接 = icon_search_link、无标签 = icon_drawer_tag_slash。
-    val tabs = listOf(
-        FlomoTabItem(R.string.search_type_all.string, null),
-        FlomoTabItem(R.string.search_type_image.string, R.drawable.flomo_icon_search_image),
-        FlomoTabItem(R.string.search_type_link.string, R.drawable.flomo_icon_search_link),
-        FlomoTabItem(R.string.search_type_untagged.string, R.drawable.flomo_icon_drawer_tag_slash),
+    // flomo 顶部那排白胶囊是**功能入口**，不是筛选 tab。实测 id：
+    // appBarInsightLayout / appBarReviewLayout / appBarRandomWalkLayout，
+    // 图标是 ic_scroll_insight / ic_scroll_review / icon_random_walk。
+    // 会员那个入口（freeMembershipRedDot）这个 app 没有对应能力，去掉了。
+    var reviewedToday by remember { mutableStateOf(FlomoReviewMarks.reviewedToday(context)) }
+    val entries = listOf(
+        FlomoFeatureEntry(R.string.insight_title.string, R.drawable.flomo_ic_scroll_insight),
+        FlomoFeatureEntry(
+            R.string.daily_review.string,
+            R.drawable.flomo_ic_scroll_review,
+            showDot = !reviewedToday
+        ),
+        FlomoFeatureEntry(R.string.random_walk.string, R.drawable.flomo_icon_random_walk),
     )
-    val filters = listOf(
-        SearchTypeFilter.ALL,
-        SearchTypeFilter.IMAGE,
-        SearchTypeFilter.LINK,
-        SearchTypeFilter.UNTAGGED,
-    )
-    val typeFilter = filters[selectedTab.coerceIn(0, filters.lastIndex)]
 
     suspend fun requestManualSync() {
         when (val result = memosViewModel.refreshMemos()) {
@@ -107,10 +105,19 @@ fun MemosHomePage(
                         }
                     }
                 )
-                FlomoTabBar(
-                    tabs = tabs,
-                    selectedIndex = selectedTab,
-                    onSelect = { selectedTab = it }
+                FlomoFeatureBar(
+                    entries = entries,
+                    onEntryClick = { index ->
+                        when (index) {
+                            0 -> navController.navigate(RouteName.AI_INSIGHT)
+                            1 -> {
+                                FlomoReviewMarks.markReviewedToday(context)
+                                reviewedToday = true
+                                navController.navigate(RouteName.DAILY_REVIEW)
+                            }
+                            else -> navController.navigate(RouteName.RANDOM_WALK)
+                        }
+                    }
                 )
             }
         },
@@ -130,7 +137,7 @@ fun MemosHomePage(
                 lazyListState = listState,
                 contentPadding = innerPadding,
                 additionalBottomPadding = MemoListComposerAvoidancePadding,
-                typeFilter = typeFilter,
+                typeFilter = SearchTypeFilter.ALL,
                 onRefresh = { requestManualSync() },
                 onTagClick = { tag ->
                     navController.navigate("${RouteName.TAG}/${URLEncoder.encode(tag, "UTF-8")}") {
