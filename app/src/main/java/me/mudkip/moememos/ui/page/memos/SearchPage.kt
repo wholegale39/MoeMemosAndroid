@@ -121,10 +121,19 @@ private enum class QuickSearch(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchPage(navController: NavHostController) {
+fun SearchPage(
+    navController: NavHostController,
+    // 侧边栏「全部笔记」展开后的五个子筛选直接把类型带进来
+    initialType: String? = null,
+) {
     var query by rememberSaveable { mutableStateOf("") }
     var timeRange by rememberSaveable { mutableIntStateOf(0) }
-    var typeFilter by rememberSaveable { mutableStateOf(SearchTypeFilter.ALL) }
+    var typeFilter by rememberSaveable {
+        mutableStateOf(
+            initialType?.let { raw -> SearchTypeFilter.entries.firstOrNull { it.name == raw } }
+                ?: SearchTypeFilter.ALL
+        )
+    }
     var thisDayOnly by rememberSaveable { mutableStateOf(false) }
     var showFilterSheet by rememberSaveable { mutableStateOf(false) }
     var showAgentSheet by rememberSaveable { mutableStateOf(false) }

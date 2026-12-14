@@ -21,6 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.util.Consumer
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -115,8 +117,20 @@ fun Navigation() {
                     )
                 }
 
-                composable(RouteName.SEARCH) {
-                    SearchPage(navController = navController)
+                composable(
+                    "${RouteName.SEARCH}?type={type}",
+                    arguments = listOf(
+                        navArgument("type") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        }
+                    )
+                ) { entry ->
+                    SearchPage(
+                        navController = navController,
+                        initialType = entry.arguments?.getString("type"),
+                    )
                 }
 
                 composable(RouteName.DAILY_REVIEW) {

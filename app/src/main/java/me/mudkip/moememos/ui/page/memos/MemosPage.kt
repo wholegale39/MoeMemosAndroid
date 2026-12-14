@@ -8,9 +8,12 @@ import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.rememberDrawerState
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.navigation.compose.rememberNavController
+import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
 import me.mudkip.moememos.ui.component.SideDrawer
@@ -31,7 +34,9 @@ fun MemosPage() {
     if (windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)) {
         PermanentNavigationDrawer(
             drawerContent = {
-                PermanentDrawerSheet {
+                // flomo 的抽屉是固定 320dp（view_main_drawer 的 layout_width），
+                // M3 默认 360dp 会比原版宽一圈。
+                PermanentDrawerSheet(modifier = Modifier.width(FlomoDrawerWidth)) {
                     SideDrawer(
                         memosNavController = memosNavController,
                     )
@@ -46,7 +51,7 @@ fun MemosPage() {
         ModalNavigationDrawer(
             drawerState = drawerState,
             drawerContent = {
-                ModalDrawerSheet {
+                ModalDrawerSheet(modifier = Modifier.width(FlomoDrawerWidth)) {
                     SideDrawer(
                         memosNavController = memosNavController,
                         drawerState = drawerState
@@ -61,3 +66,6 @@ fun MemosPage() {
         }
     }
 }
+
+/** flomo `view_main_drawer.xml`：抽屉宽 320dp。 */
+private val FlomoDrawerWidth = 320.dp

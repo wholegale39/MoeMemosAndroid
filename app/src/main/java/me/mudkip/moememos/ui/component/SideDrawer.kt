@@ -16,10 +16,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -41,10 +43,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
@@ -54,13 +58,12 @@ import me.mudkip.moememos.R
 import me.mudkip.moememos.data.model.Account
 import me.mudkip.moememos.data.model.DailyUsageStat
 import me.mudkip.moememos.ext.string
+import me.mudkip.moememos.ui.page.memos.SearchTypeFilter
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.page.common.RouteName
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
 import me.mudkip.moememos.widget.MoeMemosGlanceWidgetReceiver
-import java.net.URLEncoder
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
@@ -69,28 +72,30 @@ import java.time.temporal.WeekFields
 import java.util.Locale
 
 /**
- * flomo 侧边栏。
+ * flomo 侧边栏，结构完全按 `view_main_drawer.xml` + `view_main_drawer_header.xml`
+ * 的实测值重建（不是照截图目测）：
  *
- * 对照 flomo 5.7.0 的 `activity_main` 抽屉实测（从截图上量出来的相对关系）：
- *
- * | 区块 | 结构 |
+ * | 区块 | 实测值 |
  * |---|---|
- * | 顶部 | 用户名 20sp 粗体 + 「⚡升级 PRO」小徽章，右侧铃铛 + 六边形两个 20dp 图标 |
- * | 统计 | 三列：笔记 / 标签 / 天，数字 26sp 粗体、标签 12sp 灰 |
- * | 贡献图 | 15 列 × 7 行小方块，今天那格描绿边，下面一行灰色月份 |
- * | 主菜单 | 「全部笔记」是**整条绿色实心胶囊**（白字白图标 + 右侧箭头），其余是图标 + 文字行 |
- * | 其他 | 灰色「添加小部件」横幅（带 ×）、「置顶标签」分组、标签行 |
+ * | 抽屉宽 | **320dp**（`layout_width=320dp`） |
+ * | 列表内边距 | 左右各 **22dp**（RecyclerView 的 padding，item 不再额外留白） |
+ * | 顶部 | `user_info` 48dp 高：名字 18sp DinBold `#454545`（maxWidth 180dp）+ `common_pro_normal` 徽章 |
+ * | 顶部右侧 | `icon_alarm` 36dp + `icon_setting` 36dp（padding 8dp，图标 20dp） |
+ * | 统计 | `statLayout` 上 16dp、左右 8dp：26sp 粗体 + 12sp 说明，**两个都是 `#9D9D9D`** |
+ * | 贡献图 | `ContributionGraphView` 左右 5dp、上 15dp、下 8dp，方块 2dp 圆角 |
+ * | 菜单行 | `Drawer_Item_Layout`：padding 左右 14dp / 上下 10dp，图标 16dp，文字 16sp DinBold `#323232`（左边距 10dp） |
+ * | 「全部笔记」 | 行高亮（选中态用 `color/drawer_label_selected` = 白字 + `color/flomo_green` #30CF79 底），右侧 32dp `icon_right` 可展开 |
+ * | 展开项 | `drawer_memo_sub_container`：先 1dp `#E2E2E2` 竖线（左 22dp），子项再缩进 24dp：无标签 / 有图片 / 有视频 / 有语音 / 有链接 |
+ * | 小部件横幅 | `bg_drawer_widget` = #0C000000 + 6dp 圆角，padding 8dp，上边距 20dp，右侧 `icon_close_svg` 24dp |
+ * | BETA 标 | `bg_drawer_beta` = #949494 + 3dp 圆角、8sp 白字、高 16dp、左右 4dp |
  *
- * 之前那版是 M3 NavigationDrawerItem 一列排下去 + 头像 + 周几标签的热力图，
- * 和 flomo 的视觉重心完全不同：flomo 抽屉的第一眼是那三个大数字。
+ * flomo 的「微信输入」本站没有微信通道，不放；其余每一项都能点进真实页面。
  */
 @Composable
 fun SideDrawer(
     memosNavController: NavHostController,
     drawerState: DrawerState? = null
 ) {
-    var tagToManage by remember { mutableStateOf<String?>(null) }
-    var widgetBannerVisible by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val memosViewModel = LocalMemos.current
@@ -101,6 +106,13 @@ fun SideDrawer(
     val currentUser = userStateViewModel.currentUser
     val navBackStackEntry by memosNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+
+    var tagToManage by remember { mutableStateOf<String?>(null) }
+    var widgetBannerVisible by remember { mutableStateOf(true) }
+    var memosExpanded by remember { mutableStateOf(false) }
+    var reviewedToday by remember(context) {
+        mutableStateOf(FlomoReviewMarks.reviewedToday(context))
+    }
 
     val recordedDays = remember(currentUser, LocalDate.now()) {
         currentUser?.let {
@@ -130,24 +142,32 @@ fun SideDrawer(
         }
     }
 
+    fun openReview() {
+        FlomoReviewMarks.markReviewedToday(context)
+        reviewedToday = true
+        navigate(RouteName.DAILY_REVIEW)
+    }
+
     fun pinWidget() {
         val manager = AppWidgetManager.getInstance(context)
         val receiver = ComponentName(context, MoeMemosGlanceWidgetReceiver::class.java)
-        val supported = manager.isRequestPinAppWidgetSupported
-        if (!supported) {
+        if (!manager.isRequestPinAppWidgetSupported) {
             Toast.makeText(context, R.string.drawer_add_widget_done.string, Toast.LENGTH_SHORT).show()
             return
         }
-        val requested = manager.requestPinAppWidget(receiver, null, null)
-        if (requested) widgetBannerVisible = false
+        if (manager.requestPinAppWidget(receiver, null, null)) {
+            widgetBannerVisible = false
+        }
     }
 
-    LazyColumn(modifier = Modifier.fillMaxHeight()) {
+    // flomo 的 RecyclerView 左右各 22dp，所有条目都在这个网格里
+    LazyColumn(modifier = Modifier.fillMaxHeight().padding(horizontal = 22.dp)) {
         item {
             DrawerHeader(
                 name = currentUser?.name.orEmpty().ifBlank { R.string.moe_memos.string },
+                onNameClick = { navigateRoot(RouteName.ACCOUNT) },
                 onBellClick = { navigateRoot(RouteName.SETTINGS) },
-                onAppearanceClick = { navigateRoot(RouteName.SETTINGS) },
+                onSettingClick = { navigateRoot(RouteName.SETTINGS) },
             )
         }
 
@@ -160,70 +180,117 @@ fun SideDrawer(
         }
 
         item {
-            DrawerHeatmap(
+            DrawerContribution(
                 days = memosViewModel.matrix,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp),
+                modifier = Modifier.padding(start = 5.dp, end = 5.dp, top = 15.dp, bottom = 8.dp),
             )
         }
 
-        item { Spacer(modifier = Modifier.height(18.dp)) }
+        item { Spacer(modifier = Modifier.height(8.dp)) }
 
+        // 「全部笔记」+ 可展开的类型子筛选
         item {
-            DrawerPrimaryItem(
+            DrawerMenuRow(
                 label = R.string.drawer_all_memos.string,
                 iconRes = R.drawable.flomo_ic_drawer_grid,
                 selected = currentRoute == RouteName.MEMOS,
-                onClick = { navigate(RouteName.MEMOS) }
-            )
-        }
-        // 微信输入：本站没有微信通道，先不放一个点了没反应的入口。
-        item {
-            DrawerPrimaryItem(
-                label = R.string.daily_review.string,
-                iconRes = R.drawable.flomo_icon_review,
-                selected = currentRoute == RouteName.DAILY_REVIEW,
-                onClick = { navigate(RouteName.DAILY_REVIEW) }
-            )
-        }
-        item {
-            DrawerPrimaryItem(
-                label = R.string.insight_title.string,
-                iconRes = R.drawable.flomo_ic_drawer_insight,
-                selected = currentRoute == RouteName.AI_INSIGHT,
-                onClick = { navigate(RouteName.AI_INSIGHT) }
-            )
-        }
-        item {
-            DrawerPrimaryItem(
-                label = R.string.drawer_ai_agent.string,
-                iconRes = R.drawable.flomo_icon_ai_agent,
-                badge = R.string.beta_tag.string,
-                selected = currentRoute == RouteName.SEARCH,
-                onClick = { navigate(RouteName.SEARCH) }
-            )
-        }
-        item {
-            DrawerPrimaryItem(
-                label = R.string.random_walk.string,
-                iconRes = R.drawable.flomo_icon_random_walk,
-                selected = currentRoute == RouteName.RANDOM_WALK,
-                onClick = { navigate(RouteName.RANDOM_WALK) }
+                onClick = { navigate(RouteName.MEMOS) },
+                trailing = {
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { memosExpanded = !memosExpanded },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.flomo_ic_arrow_right),
+                            contentDescription = R.string.more.string,
+                            modifier = Modifier
+                                .size(14.dp)
+                                .graphicsLayer { rotationZ = if (memosExpanded) 90f else 0f },
+                            tint = if (currentRoute == RouteName.MEMOS) Color.White
+                            else DrawerHint
+                        )
+                    }
+                }
             )
         }
 
-        if (widgetBannerVisible) {
+        if (memosExpanded) {
             item {
-                WidgetBanner(
-                    onClick = { pinWidget() },
-                    onDismiss = { widgetBannerVisible = false },
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 22.dp)
+                        .height(1.dp)
+                        .background(DrawerDivider)
+                )
+            }
+            val subFilters = listOf(
+                SearchTypeFilter.UNTAGGED to R.drawable.flomo_icon_drawer_tag_slash,
+                SearchTypeFilter.IMAGE to R.drawable.flomo_icon_search_image,
+                SearchTypeFilter.VIDEO to R.drawable.flomo_icon_search_video,
+                SearchTypeFilter.AUDIO to R.drawable.flomo_icon_search_audio,
+                SearchTypeFilter.LINK to R.drawable.flomo_icon_search_link,
+            )
+            items(subFilters.size) { index ->
+                val (filter, icon) = subFilters[index]
+                DrawerMenuRow(
+                    label = filter.labelRes.string,
+                    iconRes = icon,
+                    indent = 24.dp,
+                    onClick = {
+                        memosExpanded = false
+                        navigate("${RouteName.SEARCH}?type=${filter.name}")
+                    }
                 )
             }
         }
 
-        item { DrawerSectionLabel(R.string.drawer_pinned_tags.string) }
+        item {
+            DrawerMenuRow(
+                label = R.string.daily_review.string,
+                iconRes = R.drawable.flomo_icon_review,
+                dot = !reviewedToday,
+                onClick = { openReview() }
+            )
+        }
+        item {
+            DrawerMenuRow(
+                label = R.string.insight_title.string,
+                iconRes = R.drawable.flomo_ic_drawer_insight,
+                onClick = { navigate(RouteName.AI_INSIGHT) }
+            )
+        }
+        item {
+            DrawerMenuRow(
+                label = R.string.drawer_ai_agent.string,
+                iconRes = R.drawable.flomo_icon_ai_agent,
+                badge = R.string.beta_tag.string,
+                onClick = { navigate(RouteName.SEARCH) }
+            )
+        }
+        item {
+            DrawerMenuRow(
+                label = R.string.random_walk.string,
+                iconRes = R.drawable.flomo_icon_random_walk,
+                onClick = { navigate(RouteName.RANDOM_WALK) }
+            )
+        }
+        item {
+            // flomo 的「认知地图」就是笔记之间的关联图，对应本站的笔记图谱页
+            DrawerMenuRow(
+                label = R.string.drawer_cognitive_map.string,
+                iconRes = R.drawable.flomo_icon_cognitive_map,
+                onClick = { navigateRoot(RouteName.MEMO_GRAPH) }
+            )
+        }
 
+        // 标签：flomo 抽屉里没有，但这站靠它做标签重命名/删除，降权放在菜单下面
+        item { DrawerSectionLabel(R.string.drawer_pinned_tags.string) }
         memosViewModel.tags.take(6).toList().forEach { tag ->
-            item {
+            item(key = "tag-$tag") {
                 TagDrawerItem(
                     tag = tag,
                     selected = false,
@@ -234,22 +301,18 @@ fun SideDrawer(
             }
         }
 
-        item { Spacer(modifier = Modifier.height(12.dp)) }
         item { DrawerSectionLabel(R.string.drawer_more.string) }
-
-        // flomo 抽屉里没有这些，但本站要靠它们进到其余功能，收进「更多」里降权处理。
         val moreEntries = buildList {
             if (hasExplore) add(R.string.explore.string to RouteName.EXPLORE)
             add(R.string.resources.string to RouteName.RESOURCE)
             add(R.string.archived.string to RouteName.ARCHIVED)
             add(R.string.stats.string to RouteName.STATS)
-            add(R.string.memo_graph.string to RouteName.MEMO_GRAPH)
             add(R.string.archive_browse.string to RouteName.ARCHIVE_BROWSE)
             add(R.string.trash.string to RouteName.TRASH)
             add(R.string.settings.string to RouteName.SETTINGS)
         }
         moreEntries.forEach { (label, route) ->
-            item {
+            item(key = "more-$route") {
                 DrawerSecondaryItem(
                     label = label,
                     onClick = {
@@ -259,6 +322,15 @@ fun SideDrawer(
                             navigateRoot(route)
                         }
                     }
+                )
+            }
+        }
+
+        if (widgetBannerVisible) {
+            item {
+                WidgetBanner(
+                    onClick = { pinWidget() },
+                    onDismiss = { widgetBannerVisible = false },
                 )
             }
         }
@@ -289,53 +361,56 @@ fun SideDrawer(
     }
 }
 
-/** 用户名 + PRO 徽章 + 右上角两个图标。flomo 这里没有头像。 */
+/** `color/font` = #454545、`color/fontHint` = #9D9D9D、`color/font_gray_dark` = #323232 */
+private val DrawerName = Color(0xFF454545)
+private val DrawerHint = Color(0xFF9D9D9D)
+private val DrawerLabel = Color(0xFF323232)
+private val DrawerGreen = Color(0xFF30CF79)
+private val DrawerRedDot = Color(0xFFE47571)
+private val DrawerDivider = Color(0xFFE2E2E2)
+
+/** `user_info`：48dp 高，名字 18sp + PRO 徽章；右侧铃铛 + 设置各 36dp。没有头像。 */
 @Composable
 private fun DrawerHeader(
     name: String,
+    onNameClick: () -> Unit,
     onBellClick: () -> Unit,
-    onAppearanceClick: () -> Unit,
+    onSettingClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, top = 28.dp, end = 12.dp),
+            .padding(start = 8.dp, end = 4.dp, top = 28.dp)
+            .height(48.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = name,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        ProBadge()
-        Spacer(modifier = Modifier.weight(1f))
-        DrawerIconButton(R.drawable.flomo_ic_bell, R.string.daily_review.string, onBellClick)
-        Spacer(modifier = Modifier.width(4.dp))
-        DrawerIconButton(R.drawable.flomo_ic_hexagon, R.string.settings.string, onAppearanceClick)
-    }
-}
-
-@Composable
-private fun ProBadge() {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(Color(0xFFFDF0E5))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(text = "⚡", fontSize = 9.sp)
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onNameClick),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = name,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = DrawerName,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 180.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(
+                painter = painterResource(R.drawable.flomo_ic_pro_normal),
+                contentDescription = null,
+                modifier = Modifier.size(width = 24.dp, height = 16.dp),
+                tint = Color.Unspecified
+            )
+        }
+        DrawerIconButton(R.drawable.flomo_ic_bell, R.string.drawer_review_reminder.string, onBellClick)
         Spacer(modifier = Modifier.width(2.dp))
-        Text(
-            text = R.string.upgrade_pro.string,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Medium,
-            color = Color(0xFFC87B33)
-        )
+        DrawerIconButton(R.drawable.flomo_ic_setting_setting, R.string.settings.string, onSettingClick)
     }
 }
 
@@ -352,61 +427,66 @@ private fun DrawerIconButton(@DrawableRes iconRes: Int, contentDescription: Stri
             painter = painterResource(iconRes),
             contentDescription = contentDescription,
             modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.onSurface
+            tint = DrawerName
         )
     }
 }
 
-/** 三列统计：数字 26sp 粗体、标签 12sp 灰。 */
+/** `statLayout`：26sp 粗体数字 + 12sp 说明，两行都是 #9D9D9D；左 / 中 / 右三列。 */
 @Composable
 private fun DrawerStats(memos: Int, tags: Int, days: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 22.dp)
+            .padding(start = 8.dp, end = 8.dp, top = 16.dp)
     ) {
         listOf(
             memos.toString() to R.string.drawer_stat_memos.string,
             tags.toString() to R.string.drawer_stat_tags.string,
             days.toString() to R.string.drawer_stat_days.string,
-        ).forEach { (value, label) ->
-            Column(modifier = Modifier.weight(1f)) {
+        ).forEachIndexed { index, (value, label) ->
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = when (index) {
+                    0 -> Alignment.Start
+                    1 -> Alignment.CenterHorizontally
+                    else -> Alignment.End
+                }
+            ) {
                 Text(
                     text = value,
                     fontSize = 26.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = DrawerHint
                 )
                 Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = label,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Text(text = label, fontSize = 12.sp, color = DrawerHint)
             }
         }
     }
 }
 
 /**
- * 贡献图。flomo 的方块比 GitHub 的小一号、间距更松，今天那格是**绿描边空心**，
- * 所以「今天」在任何时候都能被认出来，不依赖当天有没有记录。
+ * 贡献图。方块 11dp + 3dp 间距（`contribution_*` 的圆角是 2dp），
+ * 颜色用 flomo 自己的五档：`#EFEFEF / #DEF0E4 / #B5E0C6 / #7DCC9E / #4EA87A / #2E8B57`。
+ * 今天那格画绿描边空心 —— flomo 用 `contribution_0_today` 也是这个思路。
  */
 @Composable
-private fun DrawerHeatmap(
+private fun DrawerContribution(
     days: List<DailyUsageStat>,
     modifier: Modifier = Modifier,
-    weeks: Int = 15,
 ) {
     val today = LocalDate.now()
     val firstDayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
-    val thisWeekStart = today.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
-    val gridStart = thisWeekStart.minusWeeks((weeks - 1).toLong())
     val counts = remember(days) { days.associate { it.date to it.count } }
+    val cell = 11.dp
+    val gap = 3.dp
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val gap = 3.dp
-        val cell = (maxWidth - gap * (weeks - 1)) / weeks
+        val weeks = (((maxWidth + gap) / (cell + gap)).toInt()).coerceIn(6, 26)
+        val thisWeekStart = today.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
+        val gridStart = thisWeekStart.minusWeeks((weeks - 1).toLong())
+
         Column {
             Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                 for (week in 0 until weeks) {
@@ -422,17 +502,16 @@ private fun DrawerHeatmap(
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(8.dp))
-            // 月份只标在「换月的那一周」，用 offset 摆位，避免窄格子把「12月」截断
-            Box(modifier = Modifier.fillMaxWidth().height(16.dp)) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Box(modifier = Modifier.fillMaxWidth().height(14.dp)) {
                 for (week in 0 until weeks) {
                     val weekDate = gridStart.plusDays((week * 7).toLong())
                     val previous = gridStart.plusDays(((week - 1) * 7).toLong())
                     if (week == 0 || weekDate.monthValue != previous.monthValue) {
                         Text(
                             text = "${weekDate.monthValue}月",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 10.sp,
+                            color = DrawerHint,
                             maxLines = 1,
                             softWrap = false,
                             modifier = Modifier.offset(x = (cell + gap) * week),
@@ -445,48 +524,53 @@ private fun DrawerHeatmap(
 }
 
 @Composable
-private fun HeatCell(size: androidx.compose.ui.unit.Dp, count: Int?, isToday: Boolean) {
+private fun HeatCell(size: Dp, count: Int?, isToday: Boolean) {
     val shape = RoundedCornerShape(2.dp)
     val background = when {
         count == null -> Color.Transparent
-        count == 0 -> Color(0xFFEDEDED)
-        count == 1 -> Color(0xFFB7EFC5)
-        count == 2 -> Color(0xFF6FD68A)
-        count in 3..4 -> Color(0xFF30CF79)
-        else -> Color(0xFF1E9E55)
+        count == 0 -> Color(0xFFEFEFEF)
+        count <= 2 -> Color(0xFFDEF0E4)
+        count <= 5 -> Color(0xFFB5E0C6)
+        count <= 10 -> Color(0xFF7DCC9E)
+        count <= 20 -> Color(0xFF4EA87A)
+        else -> Color(0xFF2E8B57)
     }
     Box(
         modifier = Modifier
             .size(size)
             .clip(shape)
             .background(background)
-            .then(
-                if (isToday) Modifier.border(1.dp, Color(0xFF30CF79), shape) else Modifier
-            )
+            .then(if (isToday) Modifier.border(1.dp, DrawerGreen, shape) else Modifier)
     )
 }
 
-/** 主菜单行：44dp 高、16dp 图标、15sp 文字；选中态是整条绿色实心胶囊。 */
+/**
+ * 一个菜单行，等价于 `Drawer_Item_Layout`：左右 14dp、上下 10dp，
+ * 16dp 图标 + 10dp 间距 + 16sp 粗体文字。
+ */
 @Composable
-private fun DrawerPrimaryItem(
+private fun DrawerMenuRow(
     label: String,
     onClick: () -> Unit,
-    selected: Boolean = false,
     @DrawableRes iconRes: Int? = null,
+    selected: Boolean = false,
+    indent: Dp = 0.dp,
+    dot: Boolean = false,
     badge: String? = null,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
-    val pillShape = RoundedCornerShape(10.dp)
-    val contentColor = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+    val shape = RoundedCornerShape(10.dp)
+    val contentColor = if (selected) Color.White else DrawerLabel
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 1.dp)
-            .height(44.dp)
-            .clip(pillShape)
-            .background(if (selected) Color(0xFF30CF79) else Color.Transparent)
+            .padding(horizontal = 2.dp)
+            .clip(shape)
+            .background(if (selected) DrawerGreen else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(start = 12.dp + indent, end = 4.dp)
+            .heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (iconRes != null) {
@@ -496,85 +580,82 @@ private fun DrawerPrimaryItem(
                 modifier = Modifier.size(16.dp),
                 tint = contentColor
             )
-        } else {
-            Spacer(modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(10.dp))
         }
-        Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = label,
-            fontSize = 15.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+        if (dot) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(DrawerRedDot)
+            )
+        }
         if (badge != null) {
             Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = badge,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(
-                        if (selected) Color(0x33FFFFFF)
-                        else MaterialTheme.colorScheme.surfaceVariant
-                    )
-                    .padding(horizontal = 4.dp, vertical = 1.dp)
-            )
+                    .height(16.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(if (selected) Color(0x33FFFFFF) else Color(0xFF949494))
+                    .padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(text = badge, fontSize = 8.sp, color = Color.White)
+            }
         }
         Spacer(modifier = Modifier.weight(1f))
-        if (selected) {
-            Icon(
-                painter = painterResource(R.drawable.flomo_ic_arrow_right),
-                contentDescription = null,
-                modifier = Modifier.size(14.dp),
-                tint = Color.White
-            )
-        }
+        trailing?.invoke()
     }
 }
 
-/** 「添加小部件」灰色横幅。 */
+/** `bg_drawer_widget`：4.7% 黑底 + 6dp 圆角、padding 8dp、上边距 20dp。 */
 @Composable
 private fun WidgetBanner(onClick: () -> Unit, onDismiss: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp)
-            .height(48.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFFF2F2F2))
+            .padding(top = 20.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(Color(0x0C000000))
             .clickable(onClick = onClick)
-            .padding(start = 14.dp, end = 8.dp),
+            .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             painter = painterResource(R.drawable.flomo_ic_widget_phone),
             contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.onSurface
+            modifier = Modifier.size(16.dp),
+            tint = DrawerLabel
         )
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = R.string.drawer_add_widget.string,
-            fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = DrawerLabel,
             modifier = Modifier.weight(1f)
         )
         Box(
             modifier = Modifier
-                .size(28.dp)
+                .size(24.dp)
                 .clip(RoundedCornerShape(6.dp))
                 .clickable(onClick = onDismiss),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                painter = painterResource(R.drawable.flomo_ic_lucide_x),
+                painter = painterResource(R.drawable.flomo_icon_close_svg),
                 contentDescription = R.string.cancel.string,
-                modifier = Modifier.size(14.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                modifier = Modifier.size(12.dp),
+                tint = DrawerHint
             )
         }
     }
@@ -585,8 +666,8 @@ private fun DrawerSectionLabel(text: String) {
     Text(
         text = text,
         fontSize = 12.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 20.dp, top = 18.dp, bottom = 4.dp)
+        color = DrawerHint,
+        modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 4.dp)
     )
 }
 
@@ -597,14 +678,15 @@ private fun DrawerSecondaryItem(label: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .height(38.dp)
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = label,
             fontSize = 14.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = DrawerHint,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

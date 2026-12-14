@@ -7,6 +7,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import me.mudkip.moememos.data.model.Account
@@ -72,8 +74,20 @@ fun MemosNavigation(
             }
         }
 
-        composable(RouteName.SEARCH) {
-            SearchPage(navController = navController)
+        composable(
+            "${RouteName.SEARCH}?type={type}",
+            arguments = listOf(
+                navArgument("type") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { entry ->
+            SearchPage(
+                navController = navController,
+                initialType = entry.arguments?.getString("type"),
+            )
         }
 
         composable(RouteName.DAILY_REVIEW) {

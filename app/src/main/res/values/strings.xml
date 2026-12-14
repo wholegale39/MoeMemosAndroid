@@ -368,4 +368,6 @@
     <string name="menu_view_detail">View details</string>
     <string name="menu_related_memos">Related memos</string>
     <string name="menu_ai_insight">AI insight</string>
+    <string name="drawer_cognitive_map">认知地图</string>
+    <string name="drawer_review_reminder">回顾提醒</string>
 </resources>

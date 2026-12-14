@@ -181,4 +181,6 @@
     <string name="menu_view_detail">查看詳情</string>
     <string name="menu_related_memos">相關筆記</string>
     <string name="menu_ai_insight">AI 洞察</string>
+    <string name="drawer_cognitive_map">認知地圖</string>
+    <string name="drawer_review_reminder">回顧提醒</string>
 </resources>
