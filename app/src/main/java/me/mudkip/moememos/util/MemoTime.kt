@@ -20,6 +20,7 @@ object MemoTime {
     private val monthDay = DateTimeFormatter.ofPattern("M月d日", Locale.getDefault())
     private val fullDate = DateTimeFormatter.ofPattern("yyyy年M月d日", Locale.getDefault())
     private val isoDay = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.getDefault())
+    private val stampFormat = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.getDefault())
 
     /** List/card style: `今天 20:31`, `昨天 09:05`, `12月3日 22:10`, `2025年7月1日 08:00`. */
     fun short(instant: Instant, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String {
@@ -46,6 +47,13 @@ object MemoTime {
             else -> "${fullDate.format(date)} $time"
         }
     }
+
+    /**
+     * flomo 卡片顶部的时间戳：**绝对时间** `2025-04-08 22:42`，不写「今天 / 昨天」。
+     * 它的列表里每条笔记的时间都是这种 ISO 风格，扫一眼就能定位到具体哪天几点。
+     */
+    fun stamp(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String =
+        stampFormat.format(instant.atZone(zone))
 
     /** `2026-12-13`, used for day group headers. */
     fun dayHeader(instant: Instant, zone: ZoneId = ZoneId.systemDefault()): String =

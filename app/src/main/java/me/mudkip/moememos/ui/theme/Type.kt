@@ -2,9 +2,11 @@ package me.mudkip.moememos.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import me.mudkip.moememos.R
 
 /**
  * 排版照 flomo 5.7.0 的资源表量出来的，不是猜的：
@@ -15,6 +17,12 @@ import androidx.compose.ui.unit.sp
  * - 副文 `CaptionMultiDefault`：12sp，`lineHeight = 20dp`
  * - 强调 `BodySingleLineEmphasize`：14sp，`textFontWeight = 600`
  *
+ * **字体是 Barlow**。flomo 的 `AppTheme` 里 `android:fontFamily=@font/barlow_regular`，
+ * 字体文件就在 APK 的 `assets/fonts/Barlow-Regular.ttf` / `Barlow-SemiBold.ttf`，
+ * 已原样拷进 `res/font/`。这就是它数字（1065 / 971 / 2158）和字母偏「DIN 感」的原因：
+ * 全局换掉系统 Roboto 之后，数字的字宽、开口形状就跟截图一致了。
+ * 中文字形 Barlow 里没有，Android 会自动回落到系统中文字体，与 flomo 的表现相同。
+ *
  * 两个关键决定：
  *
  * 1. **letterSpacing 全部归零**。Material3 默认给 bodyLarge 0.5sp、labelSmall 0.5sp 的
@@ -24,7 +32,16 @@ import androidx.compose.ui.unit.sp
  *    flomo 用 15/24，行高比 1.6，密而不挤。
  */
 
-private val Sans = FontFamily.Default
+/** Barlow：Regular(400) + SemiBold(600)；Bold 也指到 SemiBold——flomo 只有这两个字重。 */
+val FlomoBarlow = FontFamily(
+    Font(R.font.barlow_regular, FontWeight.Normal),
+    Font(R.font.barlow_regular, FontWeight.Light),
+    Font(R.font.barlow_regular, FontWeight.Medium),
+    Font(R.font.barlow_semibold, FontWeight.SemiBold),
+    Font(R.font.barlow_semibold, FontWeight.Bold),
+)
+
+private val Sans = FlomoBarlow
 
 private fun style(
     size: Int,

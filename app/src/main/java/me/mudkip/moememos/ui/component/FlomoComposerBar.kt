@@ -149,8 +149,9 @@ fun FlomoComposerBar(
                 .clickable(onClick = onQuickClick ?: onClick),
             contentAlignment = Alignment.Center
         ) {
+            // 截图里这颗圆里是一支笔（快速记录），不是「+」——「+」在左侧胶囊里
             Icon(
-                painter = painterResource(R.drawable.flomo_ic_home_input_plus),
+                painter = painterResource(R.drawable.flomo_ic_lucide_pencil),
                 contentDescription = stringResource(R.string.composer_more_tools),
                 modifier = Modifier.size(20.dp),
                 tint = MaterialTheme.colorScheme.onSurface

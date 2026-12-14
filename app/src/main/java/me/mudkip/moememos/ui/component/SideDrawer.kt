@@ -110,6 +110,7 @@ fun SideDrawer(
     var tagToManage by remember { mutableStateOf<String?>(null) }
     var widgetBannerVisible by remember { mutableStateOf(true) }
     var memosExpanded by remember { mutableStateOf(false) }
+    var showWechatHint by remember { mutableStateOf(false) }
     var reviewedToday by remember(context) {
         mutableStateOf(FlomoReviewMarks.reviewedToday(context))
     }
@@ -248,6 +249,20 @@ fun SideDrawer(
             }
         }
 
+        // flomo 截图里这一行在「全部笔记」下面。5.7.0 的 XML 已经把它删了，
+        // 但本站在 Manifest 里注册了 text/plain 的 SEND，微信「分享 → MoeMemos」是真能用的，
+        // 所以保留这个入口，点开说明真实路径，而不是摆一个点不动的图标。
+        item {
+            DrawerMenuRow(
+                label = R.string.drawer_wechat_input.string,
+                iconRes = R.drawable.flomo_icon_chat,
+                onClick = {
+                    scope.launch { drawerState?.close() }
+                    showWechatHint = true
+                }
+            )
+        }
+
         item {
             DrawerMenuRow(
                 label = R.string.daily_review.string,
@@ -287,6 +302,16 @@ fun SideDrawer(
             )
         }
 
+        // `drawer_widget`：紧跟在认知地图后面，是抽屉里的第一条分隔型内容
+        if (widgetBannerVisible) {
+            item {
+                WidgetBanner(
+                    onClick = { pinWidget() },
+                    onDismiss = { widgetBannerVisible = false },
+                )
+            }
+        }
+
         // 标签：flomo 抽屉里没有，但这站靠它做标签重命名/删除，降权放在菜单下面
         item { DrawerSectionLabel(R.string.drawer_pinned_tags.string) }
         memosViewModel.tags.take(6).toList().forEach { tag ->
@@ -296,7 +321,8 @@ fun SideDrawer(
                     selected = false,
                     memosNavController = memosNavController,
                     drawerState = drawerState,
-                    onLongClick = { tagToManage = tag }
+                    onLongClick = { tagToManage = tag },
+                    onMoreClick = { tagToManage = tag }
                 )
             }
         }
@@ -326,14 +352,6 @@ fun SideDrawer(
             }
         }
 
-        if (widgetBannerVisible) {
-            item {
-                WidgetBanner(
-                    onClick = { pinWidget() },
-                    onDismiss = { widgetBannerVisible = false },
-                )
-            }
-        }
         item { Spacer(modifier = Modifier.height(24.dp)) }
     }
 
@@ -353,6 +371,19 @@ fun SideDrawer(
                 }
             },
             onDismiss = { tagToManage = null }
+        )
+    }
+
+    if (showWechatHint) {
+        AlertDialog(
+            onDismissRequest = { showWechatHint = false },
+            title = { Text(R.string.drawer_wechat_input.string) },
+            text = { Text(R.string.wechat_input_desc.string) },
+            confirmButton = {
+                TextButton(onClick = { showWechatHint = false }) {
+                    Text(R.string.confirm.string)
+                }
+            }
         )
     }
 
@@ -398,15 +429,11 @@ private fun DrawerHeader(
                 color = DrawerName,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 180.dp)
+                // 名字过长时先压缩名字，别把徽章和右侧图标挤出屏幕
+                modifier = Modifier.weight(1f, fill = false)
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            Icon(
-                painter = painterResource(R.drawable.flomo_ic_pro_normal),
-                contentDescription = null,
-                modifier = Modifier.size(width = 24.dp, height = 16.dp),
-                tint = Color.Unspecified
-            )
+            Spacer(modifier = Modifier.width(6.dp))
+            UpgradeProBadge()
         }
         DrawerIconButton(R.drawable.flomo_ic_bell, R.string.drawer_review_reminder.string, onBellClick)
         Spacer(modifier = Modifier.width(2.dp))
@@ -736,4 +763,30 @@ private fun TagManageDialog(
             }
         }
     )
+}
+
+/**
+ * 「⚡升级 PRO」。flomo 对非会员显示这枚胶囊（`aiAgentTrialBadgeBackground` = #FAE7CC 底，
+ * `color/brown60` = #9C6E35 字）；会员才换成灰色的 `common_pro_normal` 矢量图。
+ * 本站没有会员体系，按非会员态还原：纯装饰，点击落到整行的账号页，不留死区。
+ */
+@Composable
+private fun UpgradeProBadge() {
+    Row(
+        modifier = Modifier
+            .height(18.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(Color(0xFFFAE7CC))
+            .padding(horizontal = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text = "⚡", fontSize = 10.sp, color = Color(0xFFE8A33D))
+        Spacer(modifier = Modifier.width(2.dp))
+        Text(
+            text = R.string.upgrade_pro.string,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFF9C6E35)
+        )
+    }
 }

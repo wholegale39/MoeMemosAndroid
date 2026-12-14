@@ -36,7 +36,11 @@ fun MemosPage() {
             drawerContent = {
                 // flomo 的抽屉是固定 320dp（view_main_drawer 的 layout_width），
                 // M3 默认 360dp 会比原版宽一圈。
-                PermanentDrawerSheet(modifier = Modifier.width(FlomoDrawerWidth)) {
+                PermanentDrawerSheet(
+                    modifier = Modifier.width(FlomoDrawerWidth),
+                    // color/bg_drawer = #FAFAFA，比页面底 #F5F5F5 略亮一档
+                    drawerContainerColor = DrawerBackground,
+                ) {
                     SideDrawer(
                         memosNavController = memosNavController,
                     )
@@ -51,7 +55,10 @@ fun MemosPage() {
         ModalNavigationDrawer(
             drawerState = drawerState,
             drawerContent = {
-                ModalDrawerSheet(modifier = Modifier.width(FlomoDrawerWidth)) {
+                ModalDrawerSheet(
+                    modifier = Modifier.width(FlomoDrawerWidth),
+                    drawerContainerColor = DrawerBackground,
+                ) {
                     SideDrawer(
                         memosNavController = memosNavController,
                         drawerState = drawerState
@@ -69,3 +76,6 @@ fun MemosPage() {
 
 /** flomo `view_main_drawer.xml`：抽屉宽 320dp。 */
 private val FlomoDrawerWidth = 320.dp
+
+/** `color/bg_drawer` = #FAFAFA。 */
+private val DrawerBackground = androidx.compose.ui.graphics.Color(0xFFFAFAFA)

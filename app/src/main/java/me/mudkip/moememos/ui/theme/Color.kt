@@ -71,7 +71,9 @@ val md_theme_light_error = Color(0xFFBA1A1A)
 val md_theme_light_onError = Color(0xFFFFFFFF)
 val md_theme_light_errorContainer = red90
 val md_theme_light_onErrorContainer = Color(0xFF251E1E)
-val md_theme_light_background = gray99
+// flomo 的页面底是 `gray95 #F5F5F5`（卡片纯白才有层次）。之前用 #F9F9F9，
+// 卡片和白页几乎贴在一起，看着「不够 flomo」。
+val md_theme_light_background = gray95
 // flomo 的正文色其实是 color/textRegular -> color/gray20 = #2E2E2E，不是 almost_black。
 // 卡片背景纯白，正文用 #2E2E2E 才不刺眼；#11181D 那种近黑是标题/图标才用的。
 val md_theme_light_onBackground = gray20

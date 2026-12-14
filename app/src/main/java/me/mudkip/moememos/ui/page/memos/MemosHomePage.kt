@@ -109,19 +109,8 @@ fun MemosHomePage(
                     title = currentUser?.name?.takeIf { it.isNotBlank() }
                         ?: R.string.moe_memos.string,
                     onTitleClick = { rootNavController.navigate(RouteName.ACCOUNT) },
-                    actions = {
-                        if (currentAccount !is Account.Local) {
-                            SyncStatusBadge(
-                                syncing = syncStatus.syncing,
-                                unsyncedCount = syncStatus.unsyncedCount,
-                                onSync = {
-                                    scope.launch {
-                                        requestManualSync()
-                                    }
-                                }
-                            )
-                        }
-                    }
+                    // flomo 顶栏右侧只有一枚搜索。这里也不放同步按钮：
+                    // 同步仍然可用（下拉刷新 + 详情页），但不在标题行抢位置。
                 )
                 FlomoFeatureBar(
                     entries = entries,
@@ -144,7 +133,7 @@ fun MemosHomePage(
         // 最右边那颗圆点是同一弹层的拇指位入口。
         bottomBar = {
             FlomoComposerBar(
-                hint = R.string.any_thoughts_placeholder.string,
+                hint = R.string.composer_hint_home.string,
                 onClick = { showComposer = true },
                 onQuickClick = { showComposer = true },
                 onMicClick = { rootNavController.navigate(RouteName.INPUT_VOICE) }

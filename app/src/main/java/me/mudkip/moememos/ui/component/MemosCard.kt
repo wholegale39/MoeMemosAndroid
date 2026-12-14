@@ -155,9 +155,10 @@ fun MemosCard(
                 ) {
                     // flomo 卡片顶部那行是 12sp 的 color/textSubtle (gray60 #949494)
                     Text(
-                        MemoTime.short(memo.date),
+                        MemoTime.stamp(memo.date),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        // color/fontHint = #9D9D9D，flomo 卡片顶部那行就是它
+                        color = Color(0xFF9D9D9D)
                     )
                     if (showSyncStatus && memo.needsSync) {
                         Icon(

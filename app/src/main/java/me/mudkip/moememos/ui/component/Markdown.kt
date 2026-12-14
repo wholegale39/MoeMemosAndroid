@@ -76,8 +76,8 @@ fun Markdown(
         // flomo 的标签是浅蓝色块 + 中蓝文字，不是主色绿文字。SpanStyle 画不出圆角，
         // 但一块淡底已经能让「#标签」从正文里跳出来，和 flomo 的视觉位置一致。
         style = SpanStyle(
-            color = Color(0xFF3D6FE5),
-            background = Color(0xFFEDF2FF),
+            color = Color(0xFF5783F7),
+            background = Color(0xFFEFF3FD),
             fontWeight = FontWeight.Medium,
         )
     )

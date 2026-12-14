@@ -183,4 +183,8 @@
     <string name="menu_ai_insight">AI 洞察</string>
     <string name="drawer_cognitive_map">認知地圖</string>
     <string name="drawer_review_reminder">回顧提醒</string>
+    <string name="composer_hint_home">點擊新建筆記或長按語音</string>
+    <string name="upgrade_pro">升級 PRO</string>
+    <string name="drawer_wechat_input">微信輸入</string>
+    <string name="wechat_input_desc">在微信裡長按一則訊息 → 分享 → 選擇「MoeMemos」，內容會直接存成一則筆記。也可以複製文字後回到首頁，點輸入條貼上。</string>
 </resources>
