@@ -36,6 +36,7 @@ import me.mudkip.moememos.ui.component.FlomoFeatureEntry
 import me.mudkip.moememos.ui.component.SyncStatusBadge
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.component.FlomoReviewMarks
+import me.mudkip.moememos.ui.component.HomeEmptyState
 import me.mudkip.moememos.ui.page.common.RouteName
 import me.mudkip.moememos.util.extractCustomTags
 import me.mudkip.moememos.viewmodel.LocalMemos
@@ -84,6 +85,18 @@ fun MemosHomePage(
 
     suspend fun requestManualSync() {
         when (val result = memosViewModel.refreshMemos()) {
+            ManualSyncResult.Completed -> Unit
+            is ManualSyncResult.Blocked -> {
+                syncAlert = HomeSyncAlert.Blocked(result.message)
+            }
+            is ManualSyncResult.Failed -> {
+                syncAlert = HomeSyncAlert.Failed(result.message)
+            }
+        }
+    }
+
+    suspend fun rebuild() {
+        when (val result = memosViewModel.rebuildFromRemote()) {
             ManualSyncResult.Completed -> Unit
             is ManualSyncResult.Blocked -> {
                 syncAlert = HomeSyncAlert.Blocked(result.message)
@@ -154,6 +167,17 @@ fun MemosHomePage(
                         launchSingleTop = true
                         restoreState = true
                     }
+                },
+                emptyContent = {
+                    // 空态要说清楚「本地空」是哪一种：真的没写过，还是这次没同步下来。
+                    HomeEmptyState(
+                        syncing = syncStatus.syncing,
+                        syncError = syncStatus.errorMessage,
+                        canRebuild = currentAccount !is Account.Local,
+                        onRetry = { scope.launch { requestManualSync() } },
+                        onRebuild = { scope.launch { rebuild() } },
+                        modifier = Modifier.fillParentMaxSize(),
+                    )
                 }
             )
         }

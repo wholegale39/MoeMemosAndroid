@@ -537,6 +537,41 @@ class SyncingRepository(
         }
     }
 
+    /**
+     * Drops the local mirror for this account and pulls everything down again.
+     *
+     * Recovery path for the "本地看起来是空的、服务器上却有内容" case: 本地副本可能
+     * 因为早前的同步事故（远端返回空 / remoteId 对不上）留下了残缺状态，正常增量
+     * 同步救不回来，只能整份重建。
+     *
+     * 本地尚未推送的改动会随之丢弃，调用方必须先向用户确认。
+     */
+    suspend fun rebuildFromRemote(): ApiResponse<Unit> {
+        return operationMutex.withLock {
+            setSyncing(true)
+            pendingDetailedSyncError = null
+            try {
+                memoDao.deleteMemosByAccount(accountKey)
+                memoDao.deleteResourcesByAccount(accountKey)
+                val result = syncInternal()
+                if (result is ApiResponse.Success) {
+                    setSyncError(null)
+                } else {
+                    setSyncError(result.getErrorMessage())
+                }
+                refreshUnsyncedCount()
+                result
+            } catch (e: Throwable) {
+                val failure = ApiResponse.Failure.Exception(e)
+                setSyncError(failure.getErrorMessage())
+                refreshUnsyncedCount()
+                failure
+            } finally {
+                setSyncing(false)
+            }
+        }
+    }
+
     private suspend fun syncInternal(): ApiResponse<Unit> {
         val currentUserSync = refreshCurrentUserFromRemoteStrict()
         if (currentUserSync !is ApiResponse.Success) {
@@ -554,6 +589,18 @@ class SyncingRepository(
         }
 
         val remoteMemos = remoteNormal.data + remoteArchived.data
+
+        // 安全阀：远端 0 条而本地还有没删的笔记时，直接中止。
+        // 下面的对齐循环把「远端列表里没有」当成「已在别处删除」，会走到
+        // permanentlyDeleteMemo()。API 路径探测失败 / 令牌换了账号 / 服务端
+        // 返回空数组时，这一步会把用户全部笔记在无提示的情况下清空。
+        if (remoteMemos.isEmpty()) {
+            val localActive = memoDao.getAllMemosForSync(accountKey).count { !it.isDeleted }
+            if (localActive > 0) {
+                return ApiResponse.Failure.Exception(MoeMemosException.remoteEmptyAborted)
+            }
+        }
+
         val remoteById = remoteMemos.associateBy { remoteMemoId(it) }
 
         var hadErrors = false
@@ -568,6 +615,15 @@ class SyncingRepository(
         val localByRemoteId = localMemos.mapNotNull { memo ->
             memo.remoteId?.let { it to memo }
         }.toMap()
+
+        // 第二个安全阀：远端的确返回了笔记，但没有一条能和本地的 remoteId 对上。
+        // 这几乎只可能是标识格式变了（例如服务端把 remoteId 从 `123` 换成
+        // `memos/123`），而循环会把「对不上」一律当成「远端已删除」，把本地整份清掉。
+        // 真正删空账号的情况远端会是 0 条，上面的空列表保护已经拦住。
+        val localLinked = localMemos.count { !it.isDeleted && it.remoteId != null }
+        if (localLinked > 0 && localByRemoteId.keys.none { remoteById.containsKey(it) }) {
+            return ApiResponse.Failure.Exception(MoeMemosException.remoteIdMismatchAborted)
+        }
 
         for (remoteMemo in remoteMemos) {
             val remoteId = remoteMemoId(remoteMemo)

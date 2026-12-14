@@ -63,6 +63,9 @@ fun MemosList(
     // 这里是给「那年今日」这类没法用时间区间表达的过滤留的口子。
     showDayHeaders: Boolean = true,
     predicate: ((MemoEntity) -> Boolean)? = null,
+    // 空态默认是「记录此刻的想法…」。首页要显示的是**同步状态**（本地空=没拉下来
+    // 还是真的没写过），所以允许外部替换整块空态。
+    emptyContent: (@Composable androidx.compose.foundation.lazy.LazyItemScope.() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val navController = LocalRootNavController.current
@@ -171,7 +174,11 @@ fun MemosList(
             }
             if (filteredMemos.isEmpty() && !anyFilterActive) {
                 item(key = "empty_state") {
-                    EmptyMemosHint(modifier = Modifier.fillParentMaxSize())
+                    if (emptyContent != null) {
+                        emptyContent()
+                    } else {
+                        EmptyMemosHint(modifier = Modifier.fillParentMaxSize())
+                    }
                 }
             }
             var lastDayHeader: String? = null

@@ -161,6 +161,36 @@ class MemosViewModel @Inject constructor(
         return this is ApiResponse.Failure.Exception && this.throwable == MoeMemosException.accessTokenInvalid
     }
 
+    /**
+     * Nukes the local mirror and pulls everything down again.
+     *
+     * The escape hatch for "本地是空的，服务器上还有" — after a bad sync the local copy
+     * can be left in a state that incremental sync will never repair.
+     */
+    suspend fun rebuildFromRemote(): ManualSyncResult = withContext(viewModelScope.coroutineContext) {
+        when (val compatibility = accountService.checkCurrentAccountSyncCompatibility(
+            isAutomatic = false,
+        )) {
+            is AccountService.SyncCompatibility.Blocked -> {
+                return@withContext ManualSyncResult.Blocked(
+                    compatibility.message ?: MemosVersionSupport.supportedVersionsMessage(appContext)
+                )
+            }
+            AccountService.SyncCompatibility.Allowed -> Unit
+        }
+
+        val result = memoService.rebuildFromRemote()
+        loadMemosSnapshot()
+        if (result is ApiResponse.Success) {
+            WidgetUpdater.updateWidgets(appContext)
+        } else {
+            val message = result.getErrorMessage()
+            errorMessage = message
+            return@withContext ManualSyncResult.Failed(message)
+        }
+        ManualSyncResult.Completed
+    }
+
     fun loadTags() = viewModelScope.launch {
         memoService.getRepository().listTags().suspendOnSuccess {
             tags.clear()

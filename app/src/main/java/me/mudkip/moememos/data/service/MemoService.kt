@@ -9,6 +9,7 @@ import kotlinx.coroutines.sync.withLock
 import me.mudkip.moememos.data.local.entity.MemoEntity
 import me.mudkip.moememos.data.model.SyncStatus
 import me.mudkip.moememos.data.repository.AbstractMemoRepository
+import me.mudkip.moememos.data.repository.SyncingRepository
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -48,6 +49,26 @@ class MemoService @Inject constructor(
             val result = repo.sync()
             if (result is ApiResponse.Success) {
                 lastSyncTime = now
+            }
+            result
+        }
+    }
+
+    /**
+     * Wipes the local mirror and re-downloads it. Only available for cloud accounts;
+     * local accounts have no remote to rebuild from.
+     */
+    suspend fun rebuildFromRemote(): ApiResponse<Unit> {
+        return syncMutex.withLock {
+            val repo = getRepository()
+            if (repo !is SyncingRepository) {
+                return@withLock ApiResponse.Failure.Exception(
+                    UnsupportedOperationException("rebuildFromRemote requires a cloud account")
+                )
+            }
+            val result = repo.rebuildFromRemote()
+            if (result is ApiResponse.Success) {
+                lastSyncTime = System.currentTimeMillis()
             }
             result
         }
