@@ -1,5 +1,9 @@
 package me.mudkip.moememos.ui.page.memos
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.TakePicture
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
@@ -14,34 +18,48 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
+import com.skydoves.sandwich.ApiResponse
 import kotlinx.coroutines.launch
 import me.mudkip.moememos.R
+import me.mudkip.moememos.MoeMemosFileProvider
+import me.mudkip.moememos.data.local.entity.ResourceEntity
 import me.mudkip.moememos.data.model.Account
+import me.mudkip.moememos.ext.getErrorMessage
 import me.mudkip.moememos.ext.string
+import me.mudkip.moememos.ui.component.ComposerAttachmentKind
+import me.mudkip.moememos.ui.component.FlomoAttachmentSheet
 import me.mudkip.moememos.ui.component.FlomoComposerBar
 import me.mudkip.moememos.ui.component.FlomoComposerSheet
 import me.mudkip.moememos.ui.component.FlomoHomeTopBar
 import me.mudkip.moememos.ui.component.FlomoFeatureBar
 import me.mudkip.moememos.ui.component.FlomoFeatureEntry
 import me.mudkip.moememos.ui.component.SyncStatusBadge
+import me.mudkip.moememos.ui.component.VoiceRecordSheet
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.component.FlomoReviewMarks
 import me.mudkip.moememos.ui.component.HomeEmptyState
 import me.mudkip.moememos.ui.page.common.RouteName
+import me.mudkip.moememos.ui.util.PickMultipleImagesContract
 import me.mudkip.moememos.util.extractCustomTags
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
 import me.mudkip.moememos.viewmodel.ManualSyncResult
+import android.content.Context
+import android.net.Uri
+import android.provider.OpenableColumns
 import java.net.URLEncoder
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,10 +81,18 @@ fun MemosHomePage(
     val context = LocalContext.current
 
     // 发笔记弹层。flomo 的入口是「底部弹层」而不是整屏编辑页：
-    // 弹层只处理一句纯文本，图片/视频/可见性这些还是走整屏编辑页（工具条最右的「…」）。
+    // 弹层只处理一句纯文本 + 图片/视频/附件（工具条四个入口）。
     var showComposer by remember { mutableStateOf(false) }
     var composerText by remember { mutableStateOf(TextFieldValue()) }
     var composerSending by remember { mutableStateOf(false) }
+
+    // 「+」拉起的添加面板；选完的东西先挂在 pendingResources 上，再进弹层补文字。
+    var showAttachSheet by remember { mutableStateOf(false) }
+    var uploadsInFlight by remember { mutableIntStateOf(0) }
+    val pendingResources = remember { mutableStateListOf<ResourceEntity>() }
+
+    // 本机录音（flomo 的语音笔记），录完直接落成一条带音频的笔记。
+    var showVoice by remember { mutableStateOf(false) }
 
     // flomo 顶部那排白胶囊是**功能入口**，不是筛选 tab。实测 id：
     // appBarInsightLayout / appBarReviewLayout / appBarRandomWalkLayout，
@@ -107,6 +133,45 @@ fun MemosHomePage(
         }
     }
 
+    // 把选中的文件传上去，挂到待发送列表里；传完直接进弹层写文字。
+    fun uploadPicked(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        uploadsInFlight += uris.size
+        scope.launch {
+            uris.take(MaxHomeAttachments).forEach { uri ->
+                val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
+                val name = queryDisplayName(context, uri)
+                    ?: "attachment_${System.currentTimeMillis()}"
+                when (val result = memosViewModel.uploadAttachment(name, mime, uri)) {
+                    is ApiResponse.Success -> pendingResources.add(result.data)
+                    else -> syncAlert = HomeSyncAlert.Failed(
+                        R.string.composer_upload_failed.string.format(result.getErrorMessage())
+                    )
+                }
+                uploadsInFlight -= 1
+            }
+            uploadsInFlight = 0
+            showComposer = true
+        }
+    }
+
+    val pickPhotos = rememberLauncherForActivityResult(
+        PickMultipleImagesContract(MaxHomeAttachments)
+    ) { uris -> uploadPicked(uris) }
+
+    val pickVideos = rememberLauncherForActivityResult(
+        PickMultipleImagesContract(MaxHomeAttachments, "video/*")
+    ) { uris -> uploadPicked(uris) }
+
+    val pickFile = rememberLauncherForActivityResult(OpenDocument()) { uri ->
+        uri?.let { uploadPicked(listOf(it)) }
+    }
+
+    var cameraUri by remember { mutableStateOf<Uri?>(null) }
+    val takePhoto = rememberLauncherForActivityResult(TakePicture()) { success ->
+        if (success) cameraUri?.let { uploadPicked(listOf(it)) }
+    }
+
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -142,14 +207,15 @@ fun MemosHomePage(
             }
         },
 
-        // 点整条或左侧「+」弹出发笔记弹层；右侧麦克风直接起语音识别；
-        // 最右边那颗圆点是同一弹层的拇指位入口。
+        // 点胶囊 → 发笔记弹层；左侧「+」→ 拍照/相册/视频/文件；
+        // 麦克风（或长按胶囊）→ 本机录音；最右边那颗圆点是拇指位的同一弹层入口。
         bottomBar = {
             FlomoComposerBar(
                 hint = R.string.composer_hint_home.string,
-                onClick = { showComposer = true },
-                onQuickClick = { showComposer = true },
-                onMicClick = { rootNavController.navigate(RouteName.INPUT_VOICE) }
+                onOpen = { showComposer = true },
+                onAdd = { showAttachSheet = true },
+                onMic = { showVoice = true },
+                onQuick = { showComposer = true },
             )
         },
 
@@ -188,7 +254,11 @@ fun MemosHomePage(
     if (showComposer) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
-            onDismissRequest = { showComposer = false },
+            onDismissRequest = {
+                // 没发出去就把待发送的附件丢掉，免得下次打开时「凭空」多出旧图
+                showComposer = false
+                pendingResources.clear()
+            },
             sheetState = sheetState,
             containerColor = MaterialTheme.colorScheme.surface,
             dragHandle = null,
@@ -196,28 +266,116 @@ fun MemosHomePage(
             FlomoComposerSheet(
                 value = composerText,
                 onValueChange = { composerText = it },
-                canSend = composerText.text.isNotBlank() && !composerSending,
+                // 只有图片没文字也能发（flomo 允许一条纯图片/纯语音的记录）
+                canSend = (composerText.text.isNotBlank() || pendingResources.isNotEmpty()) &&
+                    !composerSending && uploadsInFlight == 0,
+                attachments = pendingResources.toList(),
+                onRemoveAttachment = { resource -> pendingResources.removeAll { it.identifier == resource.identifier } },
+                onPickImages = { pickPhotos.launch(Unit) },
+                onPickVideos = { pickVideos.launch(Unit) },
+                onPickFile = { pickFile.launch(arrayOf("*/*")) },
                 onSend = {
                     val content = composerText.text.trim()
-                    if (content.isNotEmpty() && !composerSending) {
+                    val hasAttachments = pendingResources.isNotEmpty()
+                    if ((content.isNotEmpty() || hasAttachments) && !composerSending) {
                         composerSending = true
                         scope.launch {
                             val tags = extractCustomTags(content).toList()
-                            memosViewModel.createMemo(content, tags)
+                            val resources = pendingResources.toList()
+                            memosViewModel.createMemo(content, tags, resources)
                             composerSending = false
                             composerText = TextFieldValue()
+                            pendingResources.clear()
                             showComposer = false
                         }
                     }
                 },
-                onMore = {
-                    // 把草稿交给整屏编辑页，继续加图片 / 附件 / 可见性
-                    showComposer = false
-                    rootNavController.navigate(RouteName.INPUT)
-                },
                 onMic = {
+                    // 弹层收起再录音：录音卡片是独立的一层，录完直接发一条语音笔记；
+                    // 已选的图片/附件和输入的文字都留着，录完再回到弹层继续写。
                     showComposer = false
-                    rootNavController.navigate(RouteName.INPUT_VOICE)
+                    showVoice = true
+                },
+            )
+        }
+    }
+
+    if (showAttachSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showAttachSheet = false },
+            sheetState = sheetState,
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = null,
+        ) {
+            FlomoAttachmentSheet(
+                onPick = { kind ->
+                    showAttachSheet = false
+                    when (kind) {
+                        ComposerAttachmentKind.PHOTOS -> pickPhotos.launch(Unit)
+                        ComposerAttachmentKind.VIDEOS -> pickVideos.launch(Unit)
+                        ComposerAttachmentKind.FILE -> pickFile.launch(arrayOf("*/*"))
+                        ComposerAttachmentKind.CAMERA -> {
+                            runCatching {
+                                val uri = MoeMemosFileProvider.getImageUri(context)
+                                cameraUri = uri
+                                takePhoto.launch(uri)
+                            }.onFailure {
+                                syncAlert = HomeSyncAlert.Failed(it.localizedMessage.orEmpty())
+                            }
+                        }
+                    }
+                }
+            )
+        }
+    }
+
+    if (showVoice) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showVoice = false },
+            sheetState = sheetState,
+            containerColor = Color.Transparent,
+            scrimColor = Color(0x33000000),
+            dragHandle = null,
+        ) {
+            VoiceRecordSheet(
+                onDismiss = { showVoice = false },
+                onRecorded = { voice ->
+                    showVoice = false
+                    scope.launch {
+                        val uri = Uri.fromFile(voice.file)
+                        when (val uploaded = memosViewModel.uploadAttachment(
+                            filename = voice.file.name,
+                            mimeType = voice.mimeType,
+                            uri = uri,
+                        )) {
+                            is ApiResponse.Success -> {
+                                // 纯语音笔记没有正文。memos 服务端会拒绝完全空白的内容，
+                                // 用一个零宽空格占位：卡片上不显示文字，只有语音条。
+                                val created = memosViewModel.createMemo(
+                                    content = "\u200B",
+                                    tags = emptyList(),
+                                    resources = listOf(uploaded.data),
+                                )
+                                voice.file.delete()
+                                if (created !is ApiResponse.Success) {
+                                    syncAlert = HomeSyncAlert.Failed(created.getErrorMessage())
+                                } else if (pendingResources.isNotEmpty() ||
+                                    composerText.text.isNotBlank()
+                                ) {
+                                    showComposer = true
+                                }
+                            }
+                            else -> {
+                                voice.file.delete()
+                                syncAlert = HomeSyncAlert.Failed(
+                                    R.string.voice_upload_failed.string
+                                        .format(uploaded.getErrorMessage())
+                                )
+                            }
+                        }
+                    }
                 },
             )
         }
@@ -261,4 +419,20 @@ private val MemoListComposerAvoidancePadding = 8.dp
 private sealed class HomeSyncAlert {
     data class Blocked(val message: String) : HomeSyncAlert()
     data class Failed(val message: String) : HomeSyncAlert()
+}
+
+/** 一次最多带几张（flomo 相册也是这个量级；memos 上传是逐个串行的）。 */
+private const val MaxHomeAttachments = 20
+
+/** 取系统选择器里的原始文件名；取不到就让调用方生成一个。 */
+private fun queryDisplayName(context: Context, uri: Uri): String? {
+    return runCatching {
+        context.contentResolver
+            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                if (!cursor.moveToFirst()) return@use null
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index < 0) null else cursor.getString(index)
+            }
+    }.getOrNull()
 }

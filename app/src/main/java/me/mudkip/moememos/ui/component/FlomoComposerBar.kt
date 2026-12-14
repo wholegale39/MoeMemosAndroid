@@ -1,8 +1,10 @@
 package me.mudkip.moememos.ui.component
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -35,70 +37,84 @@ import me.mudkip.moememos.R
 /**
  * flomo 首页常驻的浮动输入条。
  *
- * 参数取自 flomo 5.7.0 的 `fragment_main.xml` + 资源表：
+ * 全部尺寸取自 5.7.0 的 `fragment_main.xml` + `values/dimens.xml`：
  *
- * | token | 值 |
- * |---|---|
- * | `hl_cornerRadius` | 24dp |
- * | `hl_layoutBackground` | `#F7FFFFFF`（97% 白） |
- * | `hl_shadowLimit` / `hl_shadowColor` | 16dp / 极低 alpha 纯黑 |
- * | `homeAddButton` | `InputToolButton`，图标 `ic_home_input_plus` **20dp** |
- * | `homeInputHint` | 15sp，`textSubtle` = gray50 #949494 |
- * | `homeVoiceButton` | ImageButton **48dp**、`background=ripple_light_borderless`、padding 14dp、图标 `ic_home_input_mic` 20dp |
+ * | token | 值 | 用途 |
+ * |---|---|---|
+ * | `floatingComposerBarHeight` | 80dp | **整条触摸区**（含 16dp 阴影余量） |
+ * | `floatingComposerContentHeight` | **48dp** | **可见胶囊 / 圆球的高度与宽度** |
+ * | `floatingComposerCornerRadius` | 24dp | 胶囊与圆球同一个半径（= 48/2，全圆） |
+ * | `floatingComposerHorizontalMargin` | 8dp | 左右外边距 |
+ * | `floatingComposerTopMargin` | 4dp | 上外边距 |
+ * | `floatingComposerActionPadding` | 14dp | 麦克风的 48dp 点击区留白（20dp 图形） |
+ * | `lineWidth` | 0.5dp | 描边 |
+ * | `floating_composer_stroke` | `#1A000000` | 描边颜色（不是 #EDEDED） |
  *
- * 右侧那颗**描白圈的圆形按钮**是 flomo 的「快速记录」，和左侧胶囊是两个独立入口：
- * 胶囊点开是底部发笔记弹层，圆点也是同一个弹层，但位置更靠近拇指。
+ * 上一版把胶囊和右侧圆球都做成了 52dp，比 flomo 的 48dp 胖一圈，
+ * 屏幕上就显得「球太宽」。这一版两处都收回 48dp。
+ *
+ * 交互也和 flomo 对齐：
+ * * 点胶囊 → 底部发笔记弹层；
+ * * 点左侧「+」→ **加图片 / 视频 / 附件**（flomo 的 `homeAddButton` 走的是附件选择，不是新建笔记）；
+ * * 点麦克风 → 本机录音；
+ * * 长按胶囊 → 直接录音（提示语就是「点击新建笔记或长按语音」）。
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FlomoComposerBar(
     hint: String,
-    onClick: () -> Unit,
+    onOpen: () -> Unit,
+    onAdd: () -> Unit,
+    onMic: () -> Unit,
     modifier: Modifier = Modifier,
-    onMicClick: (() -> Unit)? = null,
-    onQuickClick: (() -> Unit)? = null,
+    onQuick: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(24.dp)
+    val stroke = Color(0x1A000000)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 4.dp)
-            .padding(bottom = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
-                .height(52.dp)
+                .height(48.dp)
                 .shadow(
-                    elevation = 12.dp,
+                    elevation = 8.dp,
                     shape = shape,
                     clip = false,
                     // M3 默认给阴影染 primary，白卡会泛绿。flomo 的阴影是纯黑低 alpha。
-                    ambientColor = Color(0x1F000000),
-                    spotColor = Color(0x1F000000)
+                    ambientColor = Color(0x14000000),
+                    spotColor = Color(0x14000000)
                 )
                 .clip(shape)
-                // floating_composer_fill = #F7FFFFFF
+                // floating_composer_backdrop_fill：97% 白
                 .background(Color(0xF7FFFFFF))
-                // 97% 白压在白卡上等于没有边界，底下的笔记文字会「透」到输入框里。
-                // flomo 实测描边是 #EDEDED，1dp，跟着 24dp 圆角走。
-                .border(1.dp, Color(0xFFEDEDED), shape)
-                .clickable(onClick = onClick)
-                .padding(start = 12.dp, end = 8.dp),
+                .border(0.5.dp, stroke, shape)
+                .combinedClickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onOpen,
+                    onLongClick = onMic
+                )
+                .padding(start = 4.dp, end = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // homeAddButton：20dp 的「+」，点击区 40dp
+            // homeAddButton：20dp 的「+」，点击区 40dp；点它是「添加照片/视频/附件」
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clickable(onClick = onClick),
+                    .clip(CircleShape)
+                    .clickable(onClick = onAdd),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(R.drawable.flomo_ic_home_input_plus),
-                    contentDescription = null,
+                    contentDescription = stringResource(R.string.composer_add_attachment),
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.onSurface
                 )
@@ -112,15 +128,16 @@ fun FlomoComposerBar(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            // homeVoiceButton：48dp 点击区、20dp 图形、无底色的水波纹
+            // homeVoiceButton：48dp 点击区、14dp 留白 → 20dp 图形、无水波纹底色
             Box(
                 modifier = Modifier
-                    .size(44.dp)
+                    .height(48.dp)
+                    .width(44.dp)
                     .clip(CircleShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = ripple(bounded = false, radius = 22.dp),
-                        onClick = { (onMicClick ?: onClick).invoke() }
+                        onClick = onMic
                     ),
                 contentAlignment = Alignment.Center
             ) {
@@ -135,12 +152,12 @@ fun FlomoComposerBar(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        // 右侧圆形「快速记录」：白底 + 一圈浅灰描边
+        // homeAgentButton：和胶囊同高同宽 48dp 的圆，同一圈 #1A000000 描边
         Box(
             modifier = Modifier
-                .size(52.dp)
+                .size(48.dp)
                 .shadow(
-                    elevation = 10.dp,
+                    elevation = 8.dp,
                     shape = CircleShape,
                     clip = false,
                     ambientColor = Color(0x14000000),
@@ -148,11 +165,10 @@ fun FlomoComposerBar(
                 )
                 .clip(CircleShape)
                 .background(Color.White)
-                .border(1.dp, Color(0xFFEDEDED), CircleShape)
-                .clickable(onClick = onQuickClick ?: onClick),
+                .border(0.5.dp, stroke, CircleShape)
+                .clickable(onClick = onQuick ?: onOpen),
             contentAlignment = Alignment.Center
         ) {
-            // 截图里这颗圆里是一支笔（快速记录），不是「+」——「+」在左侧胶囊里
             Icon(
                 painter = painterResource(R.drawable.flomo_ic_lucide_pencil),
                 contentDescription = stringResource(R.string.composer_more_tools),

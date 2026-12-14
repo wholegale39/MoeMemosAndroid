@@ -1,11 +1,7 @@
 package me.mudkip.moememos.ui.page.memoinput
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.net.Uri
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,6 +45,7 @@ import me.mudkip.moememos.ext.popBackStackIfLifecycleIsResumed
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ext.suspendOnErrorMessage
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
+import me.mudkip.moememos.ui.component.VoiceRecordSheet
 import me.mudkip.moememos.ui.util.PickMultipleImagesContract
 import me.mudkip.moememos.util.extractCustomTags
 import me.mudkip.moememos.viewmodel.LocalMemos
@@ -58,12 +55,13 @@ import me.mudkip.moememos.viewmodel.MemoInputViewModel
 private const val MaxSelectableImages = 100
 private const val MaxSelectableVideos = 9
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun MemoInputPage(
     viewModel: MemoInputViewModel = hiltViewModel(),
     memoIdentifier: String? = null,
     shareContent: ShareContent? = null,
-    // flomo 首页输入条右侧的麦克风：进来就起语音识别，省掉一次点击。
+    // flomo 首页输入条右侧的麦克风：进来就直接起本机录音，省掉一次点击。
     autoVoice: Boolean = false
 ) {
     val focusRequester = remember { FocusRequester() }
@@ -92,79 +90,20 @@ fun MemoInputPage(
         setOf("text/")
     }
 
-    // --- Voice input (system speech recognition intent; reliable on API 33+) ---
-    var voiceInputActive by remember { mutableStateOf(false) }
+    // --- 本机录音（flomo 的语音笔记） ---
+    // 原来这里是 RecognizerIntent（Google 语音识别对话框）：没装 Google 语音服务的
+    // 机器直接不可用，而且只能拿到转写文本、拿不到音频。flomo 的做法是用系统录音机
+    // 录一段本地音频，再作为附件挂到笔记上，这里改成同一套。
+    var showVoiceRecorder by remember { mutableStateOf(false) }
+    val voiceUploading = remember { mutableStateOf(false) }
 
     // --- AI assist ---
     val aiSettingsStorage = remember { AiSettingsStorage(context) }
-    val aiSettings by aiSettingsStorage.settings.collectAsState(initial = AiSettings("", "", AiSettingsStorage.DEFAULT_MODEL))
+    val aiSettings by aiSettingsStorage.settings.collectAsState(
+        initial = AiSettings("", "", AiSettingsStorage.DEFAULT_MODEL)
+    )
     var aiLoading by remember { mutableStateOf(false) }
     val llmService = remember { LlmService() }
-
-    // Voice input via the system speech recognition dialog. The bound
-    // SpeechRecognizer API is deprecated/unreliable on API 33+ and frequently
-    // fails to invoke any callback; the activity-based RecognizerIntent is the
-    // stable path and works wherever a speech recognizer service exists.
-    val speechResultLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        voiceInputActive = false
-        when (result.resultCode) {
-            Activity.RESULT_OK -> {
-                val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
-                val spoken = matches?.firstOrNull().orEmpty()
-                if (spoken.isNotEmpty()) {
-                    val newText = if (text.text.isEmpty()) spoken else "${text.text} $spoken"
-                    text = TextFieldValue(newText, TextRange(newText.length))
-                }
-            }
-            Activity.RESULT_CANCELED -> Unit // user dismissed the dialog
-            else -> coroutineScope.launch {
-                snackbarState.showSnackbar(R.string.voice_input_no_speech.string)
-            }
-        }
-    }
-
-    fun launchSpeech() {
-        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            coroutineScope.launch {
-                snackbarState.showSnackbar(R.string.voice_input_unavailable.string)
-            }
-            return
-        }
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, context.resources.configuration.locales[0].toLanguageTag())
-            putExtra(RecognizerIntent.EXTRA_PROMPT, context.getString(R.string.voice_input_prompt))
-            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-        }
-        try {
-            voiceInputActive = true
-            speechResultLauncher.launch(intent)
-        } catch (e: ActivityNotFoundException) {
-            voiceInputActive = false
-            coroutineScope.launch {
-                snackbarState.showSnackbar(R.string.voice_input_unavailable.string)
-            }
-        }
-    }
-
-    val micPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) launchSpeech() else coroutineScope.launch {
-            snackbarState.showSnackbar(R.string.voice_input_permission_required.string)
-        }
-    }
-
-    fun toggleVoiceInput() {
-        if (voiceInputActive) {
-            // The system speech dialog manages its own lifecycle; just reset the flag.
-            voiceInputActive = false
-            return
-        }
-        micPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
-    }
 
     fun runAiAssist(action: AiAssistAction) {
         if (text.text.isBlank()) {
@@ -330,8 +269,8 @@ fun MemoInputPage(
                 onFormat = { format ->
                     text = applyMarkdownFormatToText(text, format)
                 },
-                isListening = voiceInputActive,
-                onToggleVoiceInput = { toggleVoiceInput() },
+                isListening = showVoiceRecorder,
+                onToggleVoiceInput = { showVoiceRecorder = true },
                 onAiAssist = { action -> runAiAssist(action) },
                 aiAssistEnabled = aiSettings.isEnabled,
             )
@@ -367,6 +306,33 @@ fun MemoInputPage(
             uploadResources = viewModel.uploadResources.toList(),
             inputViewModel = viewModel
         )
+    }
+
+    if (showVoiceRecorder) {
+        val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        androidx.compose.material3.ModalBottomSheet(
+            onDismissRequest = { showVoiceRecorder = false },
+            sheetState = sheetState,
+            containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            scrimColor = androidx.compose.ui.graphics.Color(0x33000000),
+            dragHandle = null,
+        ) {
+            VoiceRecordSheet(
+                onDismiss = { showVoiceRecorder = false },
+                onRecorded = { voice ->
+                    showVoiceRecorder = false
+                    coroutineScope.launch {
+                        voiceUploading.value = true
+                        viewModel.upload(Uri.fromFile(voice.file), memo?.identifier)
+                            .suspendOnErrorMessage { message ->
+                                snackbarState.showSnackbar(message)
+                            }
+                        voice.file.delete()
+                        voiceUploading.value = false
+                    }
+                },
+            )
+        }
     }
 
     if (showExitConfirmation) {
@@ -409,7 +375,7 @@ fun MemoInputPage(
         }
         delay(300)
         if (autoVoice) {
-            toggleVoiceInput()
+            showVoiceRecorder = true
         } else {
             focusRequester.requestFocus()
         }

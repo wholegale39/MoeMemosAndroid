@@ -405,4 +405,22 @@
     <string name="drawer_review_reminder">回顾提醒</string>
     <string name="composer_hint_home">点击新建笔记或长按语音</string>
     <string name="wechat_input_desc">在微信里长按一段消息 → 分享 → 选择「MoeMemos」，内容会直接存成一条笔记。也可以复制文字后回到首页，点输入条粘贴。</string>
+
+    <!-- 首页「+」添加面板（flomo：拍照 / 相册 / 视频） -->
+    <string name="composer_add_attachment">添加照片、视频或附件</string>
+    <string name="attach_camera">拍照</string>
+    <string name="attach_photos">相册</string>
+    <string name="attach_videos">视频</string>
+    <string name="attach_file">文件</string>
+    <string name="composer_uploading">正在上传附件…</string>
+    <string name="composer_upload_failed">附件上传失败：%1$s</string>
+
+    <!-- 本机录音（flomo 的语音笔记） -->
+    <string name="voice_record_hint">正在录音…</string>
+    <string name="voice_record_done">完成</string>
+    <string name="voice_record_cancel">删除录音</string>
+    <string name="voice_record_failed">录音失败，请重试</string>
+    <string name="voice_record_retry">重新录制</string>
+    <string name="voice_upload_failed">语音保存失败：%1$s</string>
+    <string name="voice_note_text">🎙 语音</string>
 </resources>

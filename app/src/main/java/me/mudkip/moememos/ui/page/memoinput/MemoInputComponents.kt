@@ -179,160 +179,185 @@ internal fun MemoInputBottomBar(
     onAiAssist: (AiAssistAction) -> Unit = {},
     aiAssistEnabled: Boolean = false,
 ) {
-    val scrollState = rememberScrollState()
-
     // 不用 BottomAppBar：它固定 80dp 高并铺一层 surface 底色，在通栏编辑区下面
     // 会切出一条「工具栏」。flomo 这里就是一排 48dp 图标，和页面同色。
+    //
+    // 顺序照 flomo 输入工具条：标签 → 图片 → 视频 → 附件 → 拍照 → 语音。
+    // memos 独有的入口（可见性、待办、Markdown 格式、AI 润色）收进最右侧「…」，
+    // 不再和主入口抢位置——flomo 也是这个分工：格式在老的整屏编辑页，不在输入条上。
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surface)
             .navigationBarsPadding()
-            .padding(horizontal = 4.dp)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                modifier = Modifier.horizontalScroll(scrollState),
-                verticalAlignment = Alignment.CenterVertically
+        if (currentAccount !is Account.Local) {
+            Box {
+                DropdownMenu(
+                    expanded = visibilityMenuExpanded,
+                    onDismissRequest = { onVisibilityExpandedChange(false) },
+                    properties = PopupProperties(focusable = false)
+                ) {
+                    enumValues<MemoVisibility>().forEach { visibility ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(visibility.titleResource)) },
+                            onClick = {
+                                onVisibilitySelected(visibility)
+                                onVisibilityExpandedChange(false)
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    visibility.icon,
+                                    contentDescription = stringResource(visibility.titleResource)
+                                )
+                            },
+                            trailingIcon = {
+                                if (currentVisibility == visibility) {
+                                    Icon(Icons.Outlined.Check, contentDescription = null)
+                                }
+                            }
+                        )
+                    }
+                }
+                IconButton(onClick = { onVisibilityExpandedChange(!visibilityMenuExpanded) }) {
+                    Icon(
+                        currentVisibility.icon,
+                        contentDescription = stringResource(currentVisibility.titleResource)
+                    )
+                }
+            }
+        }
+
+        // 标签：点开已有标签列表，直接插入 #标签
+        if (tags.isEmpty()) {
+            IconButton(onClick = onHashTagClick) {
+                Icon(
+                    painter = painterResource(R.drawable.flomo_ic_symbol_tag),
+                    contentDescription = stringResource(R.string.tag),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        } else {
+            Box {
+                DropdownMenu(
+                    expanded = tagMenuExpanded,
+                    onDismissRequest = { onTagExpandedChange(false) },
+                    properties = PopupProperties(focusable = false)
+                ) {
+                    tags.forEach { tag ->
+                        DropdownMenuItem(
+                            text = { Text(tag) },
+                            onClick = {
+                                onTagSelected(tag)
+                                onTagExpandedChange(false)
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Outlined.Tag, contentDescription = null)
+                            }
+                        )
+                    }
+                }
+                IconButton(onClick = { onTagExpandedChange(!tagMenuExpanded) }) {
+                    Icon(
+                        painter = painterResource(R.drawable.flomo_ic_symbol_tag),
+                        contentDescription = stringResource(R.string.tag),
+                        tint = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        }
+
+        IconButton(onClick = onPickImage) {
+            Icon(
+                painter = painterResource(R.drawable.flomo_ic_photos_24),
+                contentDescription = stringResource(R.string.add_image),
+                tint = MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        IconButton(onClick = onPickVideo) {
+            Icon(
+                painter = painterResource(R.drawable.flomo_ic_videos_24),
+                contentDescription = stringResource(R.string.add_video),
+                tint = MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        IconButton(onClick = onPickAttachment) {
+            Icon(
+                painter = painterResource(R.drawable.flomo_ic_symbol_file),
+                contentDescription = stringResource(R.string.attachment),
+                tint = MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        IconButton(onClick = onTakePhoto) {
+            Icon(
+                painter = painterResource(R.drawable.flomo_ic_camera_24),
+                contentDescription = stringResource(R.string.take_photo),
+                tint = MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        // 语音：本机录音（录音卡片），不是 Google 的语音识别对话框
+        IconButton(onClick = onToggleVoiceInput) {
+            Icon(
+                painter = painterResource(R.drawable.flomo_ic_home_input_mic),
+                contentDescription = stringResource(R.string.voice_input),
+                tint = if (isListening) MaterialTheme.colorScheme.error
+                else MaterialTheme.colorScheme.onSurface
+            )
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        // 「…」：待办 / 格式 / AI 润色。memos 的编辑器是 Markdown，格式仍然要能用，
+        // 但它是低频操作，和 flomo 一样不该占输入条的主位。
+        var moreExpanded by remember { mutableStateOf(false) }
+        Box {
+            IconButton(onClick = { moreExpanded = true }) {
+                Icon(
+                    painter = painterResource(R.drawable.flomo_ic_symbol_ellipsis),
+                    contentDescription = stringResource(R.string.composer_more_tools),
+                    tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            DropdownMenu(
+                expanded = moreExpanded,
+                onDismissRequest = { moreExpanded = false },
+                properties = PopupProperties(focusable = false)
             ) {
-                if (currentAccount !is Account.Local) {
-                    Box {
-                        DropdownMenu(
-                            expanded = visibilityMenuExpanded,
-                            onDismissRequest = { onVisibilityExpandedChange(false) },
-                            properties = PopupProperties(focusable = false)
-                        ) {
-                            enumValues<MemoVisibility>().forEach { visibility ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(visibility.titleResource)) },
-                                    onClick = {
-                                        onVisibilitySelected(visibility)
-                                        onVisibilityExpandedChange(false)
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            visibility.icon,
-                                            contentDescription = stringResource(visibility.titleResource)
-                                        )
-                                    },
-                                    trailingIcon = {
-                                        if (currentVisibility == visibility) {
-                                            Icon(Icons.Outlined.Check, contentDescription = null)
-                                        }
-                                    }
-                                )
-                            }
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.add_task)) },
+                    onClick = {
+                        moreExpanded = false
+                        onToggleTodoItem()
+                    },
+                    leadingIcon = { Icon(Icons.Outlined.CheckBox, contentDescription = null) }
+                )
+                MarkdownFormat.entries.forEach { format ->
+                    DropdownMenuItem(
+                        text = { Text(format.label) },
+                        onClick = {
+                            moreExpanded = false
+                            onFormat(format)
                         }
-                        IconButton(onClick = { onVisibilityExpandedChange(!visibilityMenuExpanded) }) {
-                            Icon(
-                                currentVisibility.icon,
-                                contentDescription = stringResource(currentVisibility.titleResource)
-                            )
-                        }
-                    }
+                    )
                 }
-
-                if (tags.isEmpty()) {
-                    IconButton(onClick = onHashTagClick) {
-                        Icon(Icons.Outlined.Tag, contentDescription = stringResource(R.string.tag))
-                    }
-                } else {
-                    Box {
-                        DropdownMenu(
-                            expanded = tagMenuExpanded,
-                            onDismissRequest = { onTagExpandedChange(false) },
-                            properties = PopupProperties(focusable = false)
-                        ) {
-                            tags.forEach { tag ->
-                                DropdownMenuItem(
-                                    text = { Text(tag) },
-                                    onClick = {
-                                        onTagSelected(tag)
-                                        onTagExpandedChange(false)
-                                    },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.Tag, contentDescription = null)
-                                    }
-                                )
-                            }
-                        }
-                        IconButton(onClick = { onTagExpandedChange(!tagMenuExpanded) }) {
-                            Icon(Icons.Outlined.Tag, contentDescription = stringResource(R.string.tag))
-                        }
-                    }
-                }
-
-                IconButton(onClick = onToggleTodoItem) {
-                    Icon(Icons.Outlined.CheckBox, contentDescription = stringResource(R.string.add_task))
-                }
-
-                IconButton(onClick = onPickImage) {
-                    Icon(Icons.Outlined.Image, contentDescription = stringResource(R.string.add_image))
-                }
-
-                IconButton(onClick = onPickVideo) {
-                    Icon(Icons.Outlined.VideoLibrary, contentDescription = stringResource(R.string.add_video))
-                }
-
-                IconButton(onClick = onPickAttachment) {
-                    Icon(Icons.Outlined.Attachment, contentDescription = stringResource(R.string.attachment))
-                }
-
-                IconButton(onClick = onTakePhoto) {
-                    Icon(Icons.Outlined.PhotoCamera, contentDescription = stringResource(R.string.take_photo))
-                }
-
-                // Voice input toggle
-                IconButton(onClick = onToggleVoiceInput) {
-                    if (isListening) {
-                        Icon(
-                            Icons.Filled.Stop,
-                            contentDescription = stringResource(R.string.voice_input),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    } else {
-                        // 与首页输入条同一枚麦克风（`drawable/ic_home_input_mic`）
-                        Icon(
-                            painter = painterResource(R.drawable.flomo_ic_home_input_mic),
-                            contentDescription = stringResource(R.string.voice_input),
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                // AI assist dropdown
                 if (aiAssistEnabled) {
-                    var aiMenuExpanded by remember { mutableStateOf(false) }
-                    Box {
-                        DropdownMenu(
-                            expanded = aiMenuExpanded,
-                            onDismissRequest = { aiMenuExpanded = false },
-                        ) {
-                            AiAssistAction.entries.forEach { action ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(action.titleRes)) },
-                                    onClick = {
-                                        aiMenuExpanded = false
-                                        onAiAssist(action)
-                                    },
-                                    leadingIcon = {
-                                        Icon(Icons.Outlined.AutoAwesome, contentDescription = null)
-                                    }
-                                )
-                            }
-                        }
-                        IconButton(onClick = { aiMenuExpanded = !aiMenuExpanded }) {
-                            Icon(Icons.Outlined.AutoAwesome, contentDescription = stringResource(R.string.ai_assist))
-                        }
+                    AiAssistAction.entries.forEach { action ->
+                        DropdownMenuItem(
+                            text = { Text(stringResource(action.titleRes)) },
+                            onClick = {
+                                moreExpanded = false
+                                onAiAssist(action)
+                            },
+                            leadingIcon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) }
+                        )
                     }
                 }
-
-                Spacer(modifier = Modifier.size(4.dp))
-
-                FormattingButtons(onFormat = onFormat)
             }
         }
     }

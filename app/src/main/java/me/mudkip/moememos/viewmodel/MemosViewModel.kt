@@ -41,6 +41,7 @@ import me.mudkip.moememos.util.extractMemoLinks
 import me.mudkip.moememos.util.extractCustomTags
 import me.mudkip.moememos.util.tagRewritePattern
 import me.mudkip.moememos.widget.WidgetUpdater
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -296,11 +297,34 @@ class MemosViewModel @Inject constructor(
     }
 
     /** 「AI 洞察 → 存为笔记」用的最小创建接口，成功后直接把新笔记插到列表最前面。 */
-    suspend fun createMemo(content: String, tags: List<String> = emptyList()): ApiResponse<MemoEntity> = withContext(viewModelScope.coroutineContext) {
+    /**
+     * 上传一个附件（首页「+」和录音都走这里）。
+     *
+     * 仓库层的 [createResource] 会先把文件落到本地账号目录、再立刻上传；
+     * 返回的 [ResourceEntity] 直接塞进 `createMemo(resources = ...)` 即可。
+     */
+    suspend fun uploadAttachment(
+        filename: String,
+        mimeType: String,
+        uri: Uri,
+    ): ApiResponse<ResourceEntity> = withContext(viewModelScope.coroutineContext) {
+        memoService.getRepository().createResource(
+            filename = filename,
+            type = mimeType.toMediaTypeOrNull(),
+            contentUri = uri,
+            memoIdentifier = null,
+        )
+    }
+
+    suspend fun createMemo(
+        content: String,
+        tags: List<String> = emptyList(),
+        resources: List<ResourceEntity> = emptyList(),
+    ): ApiResponse<MemoEntity> = withContext(viewModelScope.coroutineContext) {
         memoService.getRepository().createMemo(
             content = content,
             visibility = MemoVisibility.PRIVATE,
-            resources = emptyList(),
+            resources = resources,
             tags = tags,
         ).suspendOnSuccess {
             memos.add(0, data)
