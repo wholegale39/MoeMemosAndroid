@@ -1,6 +1,8 @@
 package me.mudkip.moememos.ui.page.login
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,6 +28,7 @@ import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -82,8 +85,12 @@ fun LoginPage(
     }
 
     var host by rememberSaveable(stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue())
+        mutableStateOf(TextFieldValue(DefaultMemosHost))
     }
+
+    // 自用场景服务器只有一个：地址平时是只读的一行字，双击才能改，
+    // 免得每次登录都要手打一遍域名、也免得误触改掉。
+    var hostEditable by rememberSaveable { mutableStateOf(false) }
 
     var accessToken by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue())
@@ -93,7 +100,6 @@ fun LoginPage(
         val trimmed = host.text.trim()
         return if (trimmed.contains("//")) trimmed else "https://$trimmed"
     }
-
     fun login() = coroutineScope.launch {
         if (host.text.isBlank() || accessToken.text.isBlank()) {
             snackbarState.showSnackbar(R.string.fill_login_form.string)
@@ -225,6 +231,14 @@ fun LoginPage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 8.dp)
+                        // 只读态挂一层双击手势：单击不做事（避免误触），双击才解锁地址输入。
+                        .then(
+                            if (hostEditable) Modifier
+                            else Modifier.combinedClickable(
+                                onClick = {},
+                                onDoubleClick = { hostEditable = true },
+                            )
+                        )
                         .onFocusEvent { focusState ->
                             if (focusState.isFocused) {
                                 coroutineScope.launch {
@@ -235,6 +249,30 @@ fun LoginPage(
                     value = host,
                     onValueChange = { host = it },
                     singleLine = true,
+                    readOnly = !hostEditable,
+                    trailingIcon = {
+                        if (hostEditable) {
+                            Text(
+                                text = R.string.host_done.string,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .clickable { hostEditable = false }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                            )
+                        }
+                    },
+                    supportingText = if (!hostEditable) {
+                        {
+                            Text(
+                                text = R.string.host_double_tap_hint.string,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
+                    } else {
+                        null
+                    },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Outlined.Computer,
@@ -288,3 +326,9 @@ fun LoginPage(
         }
     }
 }
+
+/**
+ * 自用部署的 memos 地址。写死一个默认值，登录页平时只显示它；
+ * 双击地址栏才能改（换服务器/换端口时用）。
+ */
+private const val DefaultMemosHost = "https://memos.aijargon.xyz"

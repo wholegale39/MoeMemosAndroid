@@ -251,6 +251,22 @@ class MemosViewModel @Inject constructor(
         applyTagRewrite(tagRewritePattern(tag), "")
     }
 
+    /**
+     * flomo 的「移动到…」：把 `#a/b` 挂到另一个父标签下面，或移回顶层。
+     *
+     * 标签是笔记正文里的纯文本，没有自己的存储，所以这一步就是重写前缀：
+     * `#a/b` → `#newParent/a/b`，`#a/b` → `#a/b`（回到顶层）。
+     */
+    suspend fun moveTag(tag: String, newParent: String?): Boolean = withContext(viewModelScope.coroutineContext) {
+        val parent = newParent?.trim()?.trim('/')?.takeIf { it.isNotEmpty() }
+        if (parent != null && (parent == tag || parent.startsWith("$tag/"))) {
+            // 不能把父标签移进它自己的子树
+            return@withContext false
+        }
+        val replacement = if (parent == null) "#$tag" else "#$parent/$tag"
+        applyTagRewrite(tagRewritePattern(tag), replacement)
+    }
+
     private suspend fun applyTagRewrite(pattern: Regex, replacement: String): Boolean = withContext(viewModelScope.coroutineContext) {
         var allSucceeded = true
         memos.toList().filter { pattern.containsMatchIn(it.content) }.forEach { memo ->

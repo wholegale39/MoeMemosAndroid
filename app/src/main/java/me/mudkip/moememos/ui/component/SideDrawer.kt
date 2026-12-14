@@ -35,9 +35,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,10 +56,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import me.mudkip.moememos.R
 import me.mudkip.moememos.data.model.Account
 import me.mudkip.moememos.data.model.DailyUsageStat
+import me.mudkip.moememos.data.model.Settings
+import me.mudkip.moememos.data.model.UserSettings
+import me.mudkip.moememos.ext.settingsDataStore
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ui.page.memos.SearchTypeFilter
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
@@ -107,12 +114,40 @@ fun SideDrawer(
     val navBackStackEntry by memosNavController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
-    var tagToManage by remember { mutableStateOf<String?>(null) }
     var widgetBannerVisible by remember { mutableStateOf(true) }
     var memosExpanded by remember { mutableStateOf(false) }
     var showWechatHint by remember { mutableStateOf(false) }
     var reviewedToday by remember(context) {
         mutableStateOf(FlomoReviewMarks.reviewedToday(context))
+    }
+
+    // flomo 的两个标签分组都能点标题折叠（`view_tag_group_header` 整行可点）。
+    var pinnedExpanded by rememberSaveable { mutableStateOf(true) }
+    var allExpanded by rememberSaveable { mutableStateOf(true) }
+    var tagToEdit by remember { mutableStateOf<String?>(null) }
+    var tagToMove by remember { mutableStateOf<String?>(null) }
+    var tagToDelete by remember { mutableStateOf<String?>(null) }
+    var showTagSort by remember { mutableStateOf(false) }
+
+    // 置顶 / 手排顺序 / 标签 emoji 都是纯客户端偏好，跟随账号存在本地 DataStore。
+    val settings by context.settingsDataStore.data.collectAsState(initial = Settings())
+    val currentSettings = settings.usersList
+        .firstOrNull { it.accountKey == settings.currentUser }
+        ?.settings
+        ?: UserSettings()
+
+    fun updateCurrentUserSettings(transform: (UserSettings) -> UserSettings) {
+        scope.launch(Dispatchers.IO) {
+            context.settingsDataStore.updateData { existing ->
+                val index = existing.usersList.indexOfFirst { it.accountKey == existing.currentUser }
+                if (index == -1) {
+                    return@updateData existing
+                }
+                val users = existing.usersList.toMutableList()
+                users[index] = users[index].copy(settings = transform(users[index].settings))
+                existing.copy(usersList = users)
+            }
+        }
     }
 
     val recordedDays = remember(currentUser, LocalDate.now()) {
@@ -158,6 +193,29 @@ fun SideDrawer(
         }
         if (manager.requestPinAppWidget(receiver, null, null)) {
             widgetBannerVisible = false
+        }
+    }
+
+    // 标签分组的数据在 LazyColumn 外面算好：LazyListScope 不是 @Composable 作用域，
+    // remember/状态读取都不能放进去。
+    val allTags = memosViewModel.tags.toList()
+    val orderedTags = remember(allTags, currentSettings.tagOrder) {
+        val order = currentSettings.tagOrder.withIndex().associate { (i, t) -> t to i }
+        allTags.sortedWith(compareBy<String> { order[it] ?: Int.MAX_VALUE }.thenBy { it })
+    }
+    val pinnedSet = remember(currentSettings.pinnedTags) { currentSettings.pinnedTags.toSet() }
+    val pinnedTags = orderedTags.filter { it in pinnedSet }
+    val restTags = orderedTags.filter { it !in pinnedSet }
+
+    fun setPinned(tag: String, pinned: Boolean) {
+        updateCurrentUserSettings { s ->
+            val list = s.pinnedTags.toMutableList()
+            if (pinned) {
+                if (tag !in list) list.add(tag)
+            } else {
+                list.remove(tag)
+            }
+            s.copy(pinnedTags = list)
         }
     }
 
@@ -312,18 +370,72 @@ fun SideDrawer(
             }
         }
 
-        // 标签：flomo 抽屉里没有，但这站靠它做标签重命名/删除，降权放在菜单下面
-        item { DrawerSectionLabel(R.string.drawer_pinned_tags.string) }
-        memosViewModel.tags.take(6).toList().forEach { tag ->
-            item(key = "tag-$tag") {
-                TagDrawerItem(
-                    tag = tag,
-                    selected = false,
-                    memosNavController = memosNavController,
-                    drawerState = drawerState,
-                    onLongClick = { tagToManage = tag },
-                    onMoreClick = { tagToManage = tag }
+        // 标签：flomo 分成「置顶标签」和「全部标签」两组，两个标题都能点折叠；
+        // 「全部标签」右侧还有一枚排序。标题用 color/gold #DCD1BA、12sp 粗体。
+        if (restTags.isNotEmpty() || pinnedTags.isNotEmpty()) {
+            item {
+                DrawerGroupHeader(
+                    label = R.string.tag_group_pinned.string,
+                    expanded = pinnedExpanded,
+                    onToggle = { pinnedExpanded = !pinnedExpanded },
+                    modifier = Modifier.padding(top = 22.dp),
                 )
+            }
+            if (pinnedExpanded) {
+                if (pinnedTags.isEmpty()) {
+                    item {
+                        Text(
+                            text = R.string.tag_group_pinned_empty.string,
+                            fontSize = 13.sp,
+                            color = DrawerHint,
+                            modifier = Modifier.padding(start = 30.dp, top = 2.dp, bottom = 6.dp)
+                        )
+                    }
+                } else {
+                    pinnedTags.forEach { tag ->
+                        item(key = "pinned-tag-$tag") {
+                            TagDrawerItem(
+                                tag = tag,
+                                selected = false,
+                                memosNavController = memosNavController,
+                                drawerState = drawerState,
+                                emoji = currentSettings.tagEmojis[tag],
+                                pinned = true,
+                                onTogglePin = { setPinned(tag, false) },
+                                onRename = { tagToEdit = tag },
+                                onMove = { tagToMove = tag },
+                                onDelete = { tagToDelete = tag },
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                DrawerGroupHeader(
+                    label = R.string.tag_group_all.string,
+                    expanded = allExpanded,
+                    onToggle = { allExpanded = !allExpanded },
+                    onSortClick = { showTagSort = true },
+                )
+            }
+            if (allExpanded) {
+                restTags.forEach { tag ->
+                    item(key = "tag-$tag") {
+                        TagDrawerItem(
+                            tag = tag,
+                            selected = false,
+                            memosNavController = memosNavController,
+                            drawerState = drawerState,
+                            emoji = currentSettings.tagEmojis[tag],
+                            pinned = false,
+                            onTogglePin = { setPinned(tag, true) },
+                            onRename = { tagToEdit = tag },
+                            onMove = { tagToMove = tag },
+                            onDelete = { tagToDelete = tag },
+                        )
+                    }
+                }
             }
         }
 
@@ -355,22 +467,84 @@ fun SideDrawer(
         item { Spacer(modifier = Modifier.height(24.dp)) }
     }
 
-    tagToManage?.let { tag ->
-        TagManageDialog(
+    tagToEdit?.let { tag ->
+        TagEditDialog(
             tag = tag,
-            onRename = { newName ->
+            emoji = currentSettings.tagEmojis[tag],
+            onSave = { newName, emoji ->
                 scope.launch {
-                    memosViewModel.renameTag(tag, newName)
-                    tagToManage = null
+                    if (newName != tag) {
+                        memosViewModel.renameTag(tag, newName)
+                    }
+                    updateCurrentUserSettings { s ->
+                        // 改名后置顶/顺序/图标里的旧 key 一起搬过去，否则这些偏好会丢。
+                        val emojis = s.tagEmojis.toMutableMap()
+                        val inherited = emojis.remove(tag)
+                        val finalEmoji = emoji ?: inherited
+                        if (!finalEmoji.isNullOrBlank()) emojis[newName] = finalEmoji
+                        s.copy(
+                            tagEmojis = emojis,
+                            pinnedTags = s.pinnedTags.map { if (it == tag) newName else it },
+                            tagOrder = s.tagOrder.map { if (it == tag) newName else it },
+                        )
+                    }
+                    tagToEdit = null
                 }
             },
-            onRemove = {
+            onDismiss = { tagToEdit = null }
+        )
+    }
+
+    tagToMove?.let { tag ->
+        TagMoveDialog(
+            tag = tag,
+            candidates = allTags.filter { it != tag && !it.startsWith("$tag/") },
+            onMove = { parent ->
                 scope.launch {
-                    memosViewModel.removeTag(tag)
-                    tagToManage = null
+                    memosViewModel.moveTag(tag, parent)
+                    tagToMove = null
                 }
             },
-            onDismiss = { tagToManage = null }
+            onDismiss = { tagToMove = null }
+        )
+    }
+
+    tagToDelete?.let { tag ->
+        AlertDialog(
+            onDismissRequest = { tagToDelete = null },
+            title = { Text(R.string.tag_delete_title.string) },
+            text = { Text(context.getString(R.string.tag_delete_message, tag)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        memosViewModel.removeTag(tag)
+                        updateCurrentUserSettings { s ->
+                            s.copy(
+                                pinnedTags = s.pinnedTags - tag,
+                                tagOrder = s.tagOrder - tag,
+                                tagEmojis = s.tagEmojis - tag,
+                            )
+                        }
+                        tagToDelete = null
+                    }
+                }) {
+                    Text(R.string.delete.string, color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { tagToDelete = null }) { Text(R.string.cancel.string) }
+            }
+        )
+    }
+
+    if (showTagSort) {
+        TagSortDialog(
+            tags = orderedTags,
+            onSave = { order ->
+                updateCurrentUserSettings { it.copy(tagOrder = order) }
+                showTagSort = false
+            },
+            onDismiss = { showTagSort = false }
         )
     }
 
@@ -721,48 +895,60 @@ private fun DrawerSecondaryItem(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun TagManageDialog(
-    tag: String,
-    onRename: (String) -> Unit,
-    onRemove: () -> Unit,
-    onDismiss: () -> Unit
+private fun DrawerGroupHeader(
+    label: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    onSortClick: (() -> Unit)? = null,
 ) {
-    var newName by remember(tag) { mutableStateOf(tag) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(R.string.rename_tag.string) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = newName,
-                    onValueChange = { newName = it.replace("#", "") },
-                    singleLine = true,
-                    label = { Text(R.string.tag_name.string) }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(onClick = onToggle)
+            .padding(start = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = DrawerGroupGold,
+            maxLines = 1,
+            modifier = Modifier.weight(1f)
+        )
+        if (onSortClick != null) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClick = onSortClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.flomo_ic_main_op_sort),
+                    contentDescription = R.string.tag_menu_sort.string,
+                    modifier = Modifier.size(16.dp),
+                    tint = DrawerHint
                 )
-                Text(
-                    text = R.string.remove_tag_desc.string,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.padding(top = 12.dp)
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onRename(newName.trim()) },
-                enabled = newName.isNotBlank() && newName.trim() != tag
-            ) { Text(R.string.confirm.string) }
-        },
-        dismissButton = {
-            Row {
-                TextButton(onClick = onRemove) {
-                    Text(R.string.delete.string, color = MaterialTheme.colorScheme.error)
-                }
-                TextButton(onClick = onDismiss) { Text(R.string.cancel.string) }
             }
         }
-    )
+        Box(
+            modifier = Modifier.size(32.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                    painter = painterResource(R.drawable.flomo_ic_arrow_right),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(12.dp)
+                        .graphicsLayer { rotationZ = if (expanded) 90f else 0f },
+                    tint = DrawerGroupGold
+            )
+        }
+    }
 }
 
 /**
@@ -787,6 +973,204 @@ private fun UpgradeProBadge() {
             fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color(0xFF9C6E35)
+        )
+    }
+}
+
+/** `color/gold` = #DCD1BA，抽屉里的分组标题用它（不是灰色）。 */
+private val DrawerGroupGold = Color(0xFFDCD1BA)
+
+/**
+ * 「编辑名称和图标」。flomo 可以给标签挑一个 emoji 当图标；memos 的标签只是正文里的
+ * `#文本`，所以图标只能存本地偏好，改名才是真的重写笔记内容。
+ */
+@Composable
+private fun TagEditDialog(
+    tag: String,
+    emoji: String?,
+    onSave: (name: String, emoji: String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by remember(tag) { mutableStateOf(tag) }
+    var icon by remember(tag, emoji) { mutableStateOf(emoji.orEmpty()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(R.string.tag_edit_title.string) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = icon,
+                    onValueChange = { icon = it.trim().take(4) },
+                    singleLine = true,
+                    label = { Text(R.string.tag_edit_icon.string) },
+                    supportingText = { Text(R.string.tag_edit_icon_hint.string) }
+                )
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.replace("#", "").trim() },
+                    singleLine = true,
+                    label = { Text(R.string.tag_edit_name.string) },
+                    modifier = Modifier.padding(top = 8.dp)
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(name.trim(), icon.trim().ifBlank { null }) },
+                enabled = name.isNotBlank(),
+            ) { Text(R.string.confirm.string) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(R.string.cancel.string) }
+        }
+    )
+}
+
+/** 「移动到…」：把标签挂到另一个标签下面，或移回顶层。 */
+@Composable
+private fun TagMoveDialog(
+    tag: String,
+    candidates: List<String>,
+    onMove: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    val filtered = remember(query, candidates) {
+        if (query.isBlank()) candidates else candidates.filter { it.contains(query, true) }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(R.string.tag_move_title.string) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it.replace("#", "") },
+                    singleLine = true,
+                    label = { Text(R.string.search.string, ) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                LazyColumn(modifier = Modifier.heightIn(max = 280.dp)) {
+                    item(key = "root") {
+                        MoveTargetRow(
+                            label = R.string.tag_move_root.string,
+                            onClick = { onMove(null) }
+                        )
+                    }
+                    items(filtered.size) { index ->
+                        val target = filtered[index]
+                        MoveTargetRow(
+                            label = target,
+                            onClick = { onMove(target) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(R.string.cancel.string) }
+        }
+    )
+}
+
+@Composable
+private fun MoveTargetRow(label: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            fontSize = 15.sp,
+            color = Color(0xFF323232),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** 标签排序：flomo 是拖拽列表，这里用上下箭头达成同样的结果。 */
+@Composable
+private fun TagSortDialog(
+    tags: List<String>,
+    onSave: (List<String>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val order = remember(tags) { tags.toMutableStateList() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(R.string.tag_sort_title.string) },
+        text = {
+            Column {
+                Text(
+                    text = R.string.tag_sort_hint.string,
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                    items(order.size) { index ->
+                        val tag = order[index]
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(44.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = tag,
+                                fontSize = 15.sp,
+                                color = Color(0xFF323232),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            SortArrow(enabled = index > 0) {
+                                order.removeAt(index)
+                                order.add(index - 1, tag)
+                            }
+                            SortArrow(enabled = index < order.lastIndex, up = false) {
+                                order.removeAt(index)
+                                order.add(index + 1, tag)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(order.toList()) }) {
+                Text(R.string.confirm.string)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(R.string.cancel.string) }
+        }
+    )
+}
+
+@Composable
+private fun SortArrow(enabled: Boolean, up: Boolean = true, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.flomo_ic_arrow_right),
+            contentDescription = null,
+            modifier = Modifier
+                .size(12.dp)
+                .graphicsLayer { rotationZ = if (up) -90f else 90f },
+            tint = if (enabled) Color(0xFF323232) else Color(0xFFE0E0E0)
         )
     }
 }

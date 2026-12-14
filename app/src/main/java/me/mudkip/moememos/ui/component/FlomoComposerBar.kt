@@ -82,6 +82,9 @@ fun FlomoComposerBar(
                 .clip(shape)
                 // floating_composer_fill = #F7FFFFFF
                 .background(Color(0xF7FFFFFF))
+                // 97% 白压在白卡上等于没有边界，底下的笔记文字会「透」到输入框里。
+                // flomo 实测描边是 #EDEDED，1dp，跟着 24dp 圆角走。
+                .border(1.dp, Color(0xFFEDEDED), shape)
                 .clickable(onClick = onClick)
                 .padding(start = 12.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically

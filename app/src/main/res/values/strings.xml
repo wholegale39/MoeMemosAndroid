@@ -37,6 +37,27 @@
     <string name="sign_in_method">Sign in method</string>
     <string name="address">Address</string>
     <string name="host">Host</string>
+    <string name="tag_menu_pin">置顶标签</string>
+    <string name="tag_menu_unpin">取消置顶</string>
+    <string name="tag_menu_edit">编辑名称和图标</string>
+    <string name="tag_menu_move">移动到…</string>
+    <string name="tag_menu_delete">删除标签</string>
+    <string name="tag_menu_sort">标签排序</string>
+    <string name="tag_group_pinned">置顶标签</string>
+    <string name="tag_group_all">全部标签</string>
+    <string name="tag_group_pinned_empty">还没有置顶的标签</string>
+    <string name="tag_edit_title">编辑标签</string>
+    <string name="tag_edit_name">名称</string>
+    <string name="tag_edit_icon">图标</string>
+    <string name="tag_edit_icon_hint">Emoji，留空则显示 #</string>
+    <string name="tag_delete_title">删除标签？</string>
+    <string name="tag_delete_message">会从所有笔记里移除「#%1$s」，笔记本身不受影响。</string>
+    <string name="tag_move_title">移动标签</string>
+    <string name="tag_move_root">移到顶层</string>
+    <string name="tag_sort_title">标签排序</string>
+    <string name="tag_sort_hint">上下移动调整侧边栏里的顺序</string>
+    <string name="host_done">完成</string>
+    <string name="host_double_tap_hint">双击地址可以改服务器（一般不用动）</string>
     <string name="account_name">Account name (Optional)</string>
     <string name="access_token" translatable="false">Access Token</string>
     <string name="edit">Edit</string>

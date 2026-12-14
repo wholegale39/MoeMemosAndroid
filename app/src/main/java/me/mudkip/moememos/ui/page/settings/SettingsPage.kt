@@ -171,14 +171,7 @@ fun SettingsPage(
     ) { innerPadding ->
         LazyColumn(contentPadding = innerPadding) {
             item {
-                Text(
-                    R.string.accounts.string,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp, 10.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.outline
-                )
+                SettingSectionLabel(R.string.accounts.string)
             }
 
             accounts.forEach { account ->
@@ -188,6 +181,7 @@ fun SettingsPage(
                             icon = MemosIcon,
                             text = account.info.displayTitle(),
                             subtitle = account.info.host,
+                            large = true,
                             trailingIcon = {
                                 if (currentAccount?.accountKey() == account.accountKey()) {
                                     Icon(Icons.Outlined.Check,
@@ -205,6 +199,7 @@ fun SettingsPage(
                             icon = MemosIcon,
                             text = account.info.displayTitle(),
                             subtitle = account.info.host,
+                            large = true,
                             trailingIcon = {
                                 if (currentAccount?.accountKey() == account.accountKey()) {
                                     Icon(Icons.Outlined.Check,
@@ -240,14 +235,7 @@ fun SettingsPage(
             }
 
             item {
-                Text(
-                    R.string.preferences.string,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp, 10.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.outline
-                )
+                SettingSectionLabel(R.string.preferences.string)
             }
 
             item {
@@ -322,14 +310,7 @@ fun SettingsPage(
             }
 
             item {
-                Text(
-                    R.string.security.string,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp, 10.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.outline
-                )
+                SettingSectionLabel(R.string.security.string)
             }
 
             item {
@@ -356,14 +337,7 @@ fun SettingsPage(
             }
 
             item {
-                Text(
-                    R.string.about.string,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(24.dp, 10.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.outline
-                )
+                SettingSectionLabel(R.string.about.string)
             }
 
             item {
