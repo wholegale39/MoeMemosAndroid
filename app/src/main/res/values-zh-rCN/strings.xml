@@ -186,4 +186,10 @@
     <string name="echo_empty">记录还不够多，攒上几个月再来看看。</string>
     <string name="memo_detail_title">笔记详情</string>
     <string name="more">更多</string>
+    <string name="menu_word_count">字数统计</string>
+    <string name="menu_created_at">创建时间</string>
+    <string name="menu_last_edited">最后编辑</string>
+    <string name="menu_view_detail">查看详情</string>
+    <string name="menu_related_memos">相关笔记</string>
+    <string name="menu_ai_insight">AI 洞察</string>
 </resources>

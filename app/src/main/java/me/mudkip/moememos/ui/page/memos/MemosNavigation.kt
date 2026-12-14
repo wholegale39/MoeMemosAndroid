@@ -82,5 +82,16 @@ fun MemosNavigation(
                 navController = navController,
             )
         }
+
+        // AI 洞察 / 随机漫步原来只注册在根图（Navigation.kt）里，但首页胶囊和侧边栏
+        // 用的都是**这一个嵌套 controller**，跳过去就直接 Not Found 崩溃。
+        // 三个入口是一套东西，必须注册在同一个图里。
+        composable(RouteName.AI_INSIGHT) {
+            AiInsightPage(navController = navController)
+        }
+
+        composable(RouteName.RANDOM_WALK) {
+            RandomWalkPage(navController = navController)
+        }
     }
 }

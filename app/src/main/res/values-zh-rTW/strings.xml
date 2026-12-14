@@ -175,4 +175,10 @@
     <string name="random_walk_time_days_ago">%1$d 天前</string>
     <string name="random_walk_count">%1$d 條筆記</string>
     <string name="random_walk_hint">拖動探索，點節點看筆記</string>
+    <string name="menu_word_count">字數統計</string>
+    <string name="menu_created_at">建立時間</string>
+    <string name="menu_last_edited">最後編輯</string>
+    <string name="menu_view_detail">查看詳情</string>
+    <string name="menu_related_memos">相關筆記</string>
+    <string name="menu_ai_insight">AI 洞察</string>
 </resources>

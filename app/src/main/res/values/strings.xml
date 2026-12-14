@@ -362,4 +362,10 @@
     <string name="composer_bold">加粗</string>
     <string name="audio_play">播放</string>
     <string name="audio_pause">暂停</string>
+    <string name="menu_word_count">Word count</string>
+    <string name="menu_created_at">Created</string>
+    <string name="menu_last_edited">Last edited</string>
+    <string name="menu_view_detail">View details</string>
+    <string name="menu_related_memos">Related memos</string>
+    <string name="menu_ai_insight">AI insight</string>
 </resources>

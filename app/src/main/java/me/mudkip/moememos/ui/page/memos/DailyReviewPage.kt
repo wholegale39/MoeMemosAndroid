@@ -45,6 +45,7 @@ import me.mudkip.moememos.ext.popBackStackIfLifecycleIsResumed
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ui.component.Markdown
 import me.mudkip.moememos.ui.component.noRippleClick
+import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.page.common.RouteName
 import me.mudkip.moememos.viewmodel.LocalMemos
 import java.time.Instant
@@ -80,6 +81,9 @@ fun DailyReviewPage(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val memosViewModel = LocalMemos.current
+    // 详情页只存在于根图里，这里必须用根 controller；用页面自己的嵌套 controller
+    // 会抛「destination not found」。
+    val rootNavController = LocalRootNavController.current
     var batchKey by remember { mutableIntStateOf(0) }
 
     val reviewMemos = remember(batchKey, memosViewModel.memos.size) {
@@ -154,7 +158,7 @@ fun DailyReviewPage(
                     ReviewMemoCard(
                         memo = reviewMemos[page],
                         onClick = { memo ->
-                            navController?.navigate(
+                            rootNavController.navigate(
                                 "${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(memo.identifier)}"
                             ) { launchSingleTop = true }
                         }

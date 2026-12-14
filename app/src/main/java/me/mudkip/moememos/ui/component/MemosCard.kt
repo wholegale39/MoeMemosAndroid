@@ -3,17 +3,21 @@ package me.mudkip.moememos.ui.component
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Archive
@@ -28,9 +32,11 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -46,15 +52,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.skydoves.sandwich.suspendOnSuccess
 import kotlinx.coroutines.launch
 import me.mudkip.moememos.R
 import me.mudkip.moememos.data.local.entity.MemoEntity
 import me.mudkip.moememos.data.model.Account
+import me.mudkip.moememos.data.service.AiSettingsStorage
+import me.mudkip.moememos.data.service.MemoAiService
 import me.mudkip.moememos.data.model.MemoEditGesture
 import me.mudkip.moememos.ext.icon
 import me.mudkip.moememos.ext.string
@@ -64,6 +75,9 @@ import me.mudkip.moememos.ui.page.common.RouteName
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
 import me.mudkip.moememos.util.MemoTime
+import me.mudkip.moememos.util.extractCustomTags
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /**
  * flomo 卡片。
@@ -222,8 +236,21 @@ fun MemosCard(
 }
 
 /**
- * 单条笔记的动作菜单（flomo 里由长按或详情页右上角 `ic_ellipsis_16` 唤起）。
- * 只负责菜单本身，触发入口由调用方决定。
+ * 单条笔记的动作菜单，对应 flomo 卡片右上角 `ic_ellipsis_16` 弹出的那张面板。
+ *
+ * 结构照截图的实测比例：
+ *
+ * | 区块 | 内容 |
+ * |---|---|
+ * | 顶部三键 | 分享 / 编辑 / 复制，20dp 图标 + 11sp 文字，下方 1dp 分隔线 |
+ * | 动作列表 | 置顶、AI 洞察、相关笔记、查看详情、复制链接、归档、删除（红） |
+ * | 底部信息 | 字数统计 / 创建时间 / 最后编辑，12sp 灰字 |
+ *
+ * 面板宽 248dp、20dp 圆角、白底，行高 44dp、15sp。
+ *
+ * flomo 原菜单还有「加入浮窗」「历史版本」「批注」三项：本站没有浮窗速记，
+ * memos 服务端也没有版本与批注的接口 —— 与其摆三个点了没反应的入口，
+ * 不如不放，这也是「页面像」和「功能一致」的区别。
  */
 @Composable
 fun MemoActionMenu(
@@ -243,141 +270,163 @@ fun MemoActionMenu(
     var showDeleteDialog by remember { mutableStateOf(false) }
     val memoLabel = stringResource(R.string.memo)
 
-    Box(modifier = modifier) {
-        DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
-            leadingItems?.invoke(this)
-            if (memo.pinned) {
-                DropdownMenuItem(
-                    text = { Text(R.string.unpin.string) },
-                    onClick = {
-                        scope.launch {
-                            memosViewModel.updateMemoPinned(memo.identifier, false).suspendOnSuccess {
-                                onDismiss()
-                            }
-                        }
-                    },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Outlined.PinDrop,
-                            contentDescription = null
-                        )
-                    })
-            } else {
-                DropdownMenuItem(
-                    text = { Text(R.string.pin.string) },
-                    onClick = {
-                        scope.launch {
-                            memosViewModel.updateMemoPinned(memo.identifier, true).suspendOnSuccess {
-                                onDismiss()
-                            }
-                        }
-                    },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Outlined.PushPin,
-                            contentDescription = null
-                        )
-                    })
+    // 「AI 洞察」沿用详情页那套单条笔记的洞察（MemoAiService.insight），
+    // 不跳去整页的聚合洞察——同一个入口在两个地方必须是同一个行为。
+    val aiStorage = remember { AiSettingsStorage(context) }
+    val aiService = remember { MemoAiService() }
+    var insightLoading by remember { mutableStateOf(false) }
+    var insightText by remember { mutableStateOf<String?>(null) }
+    var insightError by remember { mutableStateOf<String?>(null) }
+    val notConfiguredMessage = R.string.ai_not_configured.string
+    val failedMessage = R.string.ai_failed.string
+
+    fun openInsight() {
+        onDismiss()
+        insightText = null
+        insightError = null
+        insightLoading = true
+        scope.launch {
+            val settings = aiStorage.get()
+            if (!settings.isEnabled) {
+                insightError = notConfiguredMessage
+                insightLoading = false
+                return@launch
             }
-            DropdownMenuItem(
-                text = { Text(R.string.edit.string) },
-                onClick = {
-                    rootNavController.navigate("${RouteName.EDIT}?memoId=${memo.identifier}")
-                },
-                leadingIcon = {
-                    Icon(
-                        Icons.Outlined.Edit,
-                        contentDescription = null
-                    )
-                })
-            DropdownMenuItem(
-                text = { Text(R.string.share.string) },
-                onClick = {
+            runCatching { aiService.insight(settings, memo) }
+                .onSuccess { insightText = it }
+                .onFailure { insightError = it.message ?: failedMessage }
+            insightLoading = false
+        }
+    }
+
+    // flomo 的「相关笔记」是按内容找相似；本站没有向量检索，
+    // 退一步用第一条标签进标签页，没有标签就进搜索页，至少不是一个死入口。
+    val firstTag = remember(memo.content) { extractCustomTags(memo.content).firstOrNull() }
+
+    Box(modifier = modifier) {
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = onDismiss,
+            modifier = Modifier.width(248.dp),
+            shape = RoundedCornerShape(20.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp,
+            shadowElevation = 10.dp,
+        ) {
+            // 顶部三键
+            Row(modifier = Modifier.fillMaxWidth()) {
+                MenuIconAction(
+                    icon = Icons.Outlined.Share,
+                    label = R.string.share.string,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    onDismiss()
                     val sendIntent = Intent().apply {
                         action = Intent.ACTION_SEND
                         putExtra(Intent.EXTRA_TEXT, memo.content)
                         type = "text/plain"
                     }
-                    val shareIntent = Intent.createChooser(sendIntent, null)
-                    context.startActivity(shareIntent)
-                },
-                leadingIcon = {
-                    Icon(
-                        Icons.Outlined.Share,
-                        contentDescription = null
-                    )
-                })
-            DropdownMenuItem(
-                text = { Text(R.string.copy.string) },
-                onClick = {
+                    context.startActivity(Intent.createChooser(sendIntent, null))
+                }
+                MenuIconAction(
+                    icon = Icons.Outlined.Edit,
+                    label = R.string.edit.string,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    onDismiss()
+                    rootNavController.navigate("${RouteName.EDIT}?memoId=${Uri.encode(memo.identifier)}")
+                }
+                MenuIconAction(
+                    icon = Icons.Outlined.ContentCopy,
+                    label = R.string.copy.string,
+                    modifier = Modifier.weight(1f)
+                ) {
                     clipboardManager?.setPrimaryClip(
                         ClipData.newPlainText(memoLabel, memo.content)
                     )
                     onDismiss()
-                },
-                leadingIcon = {
-                    Icon(
-                        Icons.Outlined.ContentCopy,
-                        contentDescription = null
-                    )
-                })
-            if (currentAccount !is Account.Local) {
-                DropdownMenuItem(
-                    text = { Text(R.string.copy_link.string) },
-                    onClick = {
-                        memosViewModel.host.value?.let { host ->
-                            val memoUrl = "$host/${memo.remoteId ?: memo.identifier}"
-                            val sendIntent = Intent().apply {
-                                action = Intent.ACTION_SEND
-                                putExtra(Intent.EXTRA_TEXT, memoUrl)
-                                type = "text/plain"
-                            }
-                            val shareIntent = Intent.createChooser(sendIntent, null)
-                            context.startActivity(shareIntent)
-                        }
-                    },
-                    leadingIcon = {
-                        Icon(
-                            Icons.Outlined.Link,
-                            contentDescription = null
-                        )
-                    })
+                }
             }
-            DropdownMenuItem(
-                text = { Text(R.string.archive.string) },
-                onClick = {
-                    scope.launch {
-                        memosViewModel.archiveMemo(memo.identifier).suspendOnSuccess {
-                            onDismiss()
-                        }
-                    }
-                },
-                colors = MenuDefaults.itemColors(
-                    textColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                ),
-                leadingIcon = {
-                    Icon(
-                        Icons.Outlined.Archive,
-                        contentDescription = null
-                    )
-                })
-            DropdownMenuItem(
-                text = { Text(R.string.delete.string) },
-                onClick = {
-                    showDeleteDialog = true
+            HorizontalDivider(color = MenuDividerColor)
+
+            leadingItems?.invoke(this)
+
+            MenuTextItem(
+                text = if (memo.pinned) R.string.unpin.string else R.string.pin.string
+            ) {
+                onDismiss()
+                scope.launch {
+                    memosViewModel.updateMemoPinned(memo.identifier, !memo.pinned)
+                }
+            }
+
+            MenuTextItem(text = R.string.menu_ai_insight.string, onClick = { openInsight() })
+
+            MenuTextItem(text = R.string.menu_related_memos.string) {
+                onDismiss()
+                if (firstTag != null) {
+                    rootNavController.navigate("${RouteName.TAG}/${Uri.encode(firstTag, "UTF-8")}")
+                } else {
+                    rootNavController.navigate(RouteName.SEARCH)
+                }
+            }
+
+            MenuTextItem(text = R.string.menu_view_detail.string) {
+                onDismiss()
+                rootNavController.navigate(
+                    "${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(memo.identifier)}"
+                ) { launchSingleTop = true }
+            }
+
+            if (currentAccount !is Account.Local) {
+                MenuTextItem(text = R.string.copy_link.string) {
                     onDismiss()
-                },
-                colors = MenuDefaults.itemColors(
-                    textColor = MaterialTheme.colorScheme.error,
-                    leadingIconColor = MaterialTheme.colorScheme.error,
-                ),
-                leadingIcon = {
-                    Icon(
-                        Icons.Outlined.Delete,
-                        contentDescription = null
-                    )
-                })
+                    memosViewModel.host.value?.let { host ->
+                        val memoUrl = "$host/${memo.remoteId ?: memo.identifier}"
+                        val sendIntent = Intent().apply {
+                            action = Intent.ACTION_SEND
+                            putExtra(Intent.EXTRA_TEXT, memoUrl)
+                            type = "text/plain"
+                        }
+                        context.startActivity(Intent.createChooser(sendIntent, null))
+                    }
+                }
+            }
+
+            MenuTextItem(text = R.string.archive.string) {
+                onDismiss()
+                scope.launch {
+                    memosViewModel.archiveMemo(memo.identifier)
+                }
+            }
+
+            MenuTextItem(text = R.string.delete.string, danger = true) {
+                showDeleteDialog = true
+                onDismiss()
+            }
+
+            HorizontalDivider(color = MenuDividerColor)
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                val wordCount = remember(memo.content) {
+                    memo.content.count { !it.isWhitespace() }
+                }
+                MenuStatLine(R.string.menu_word_count.string, wordCount.toString())
+                Spacer(modifier = Modifier.size(6.dp))
+                MenuStatLine(
+                    R.string.menu_created_at.string,
+                    MENU_TIME_FORMAT.format(memo.date.atZone(ZoneId.systemDefault()))
+                )
+                Spacer(modifier = Modifier.size(6.dp))
+                MenuStatLine(
+                    R.string.menu_last_edited.string,
+                    MENU_TIME_FORMAT.format(memo.lastModified.atZone(ZoneId.systemDefault()))
+                )
+            }
         }
     }
 
@@ -413,4 +462,126 @@ fun MemoActionMenu(
             }
         )
     }
+
+    if (insightLoading || insightText != null || insightError != null) {
+        AlertDialog(
+            onDismissRequest = {
+                if (!insightLoading) {
+                    insightText = null
+                    insightError = null
+                }
+            },
+            title = { Text(R.string.ai_insight_title.string) },
+            text = {
+                if (insightLoading) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Text(
+                            text = R.string.ai_thinking.string,
+                            modifier = Modifier.padding(start = 10.dp),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                } else if (insightText != null) {
+                    Text(
+                        text = insightText.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                } else {
+                    Text(
+                        text = insightError.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !insightLoading,
+                    onClick = {
+                        insightText = null
+                        insightError = null
+                    }
+                ) {
+                    Text(R.string.close.string)
+                }
+            }
+        )
+    }
+}
+
+/** flomo 菜单里的分隔线很淡，接近 `lineLight`。 */
+private val MenuDividerColor = Color(0x142E2E2E)
+
+/** flomo 的删除色 `color/flomo_red` = #E47571。 */
+private val MenuDangerColor = Color(0xFFE47571)
+
+private val MENU_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+
+/** 顶部三键之一：20dp 图标 + 5dp 间距 + 11sp 文字，整块 64dp 高。 */
+@Composable
+private fun MenuIconAction(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .height(64.dp)
+            .noRippleClick(onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.height(5.dp))
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1
+        )
+    }
+}
+
+/** 列表里的一行：只有文字，没有图标（flomo 这张菜单就是这么素的）。 */
+@Composable
+private fun MenuTextItem(
+    text: String,
+    danger: Boolean = false,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp)
+            .noRippleClick(onClick)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Text(
+            text = text,
+            fontSize = 15.sp,
+            color = if (danger) MenuDangerColor else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun MenuStatLine(label: String, value: String) {
+    Text(
+        text = "$label：$value",
+        fontSize = 12.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1
+    )
 }

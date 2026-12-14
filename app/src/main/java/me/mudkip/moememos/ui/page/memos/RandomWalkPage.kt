@@ -54,6 +54,7 @@ import me.mudkip.moememos.data.local.entity.MemoEntity
 import me.mudkip.moememos.ext.popBackStackIfLifecycleIsResumed
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ui.component.noRippleClick
+import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.page.common.RouteName
 import me.mudkip.moememos.viewmodel.LocalMemos
 import java.time.Instant
@@ -93,6 +94,8 @@ private data class WalkNode(
 fun RandomWalkPage(navController: NavHostController) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val memosViewModel = LocalMemos.current
+    // 详情页注册在根图，节点点击必须走根 controller
+    val rootNavController = LocalRootNavController.current
     var seed by remember { mutableIntStateOf(0) }
 
     val allMemos = memosViewModel.memos.filter { !it.archived }
@@ -186,7 +189,7 @@ fun RandomWalkPage(navController: NavHostController) {
                                 .offset(x = node.x.dp, y = node.y.dp)
                                 .graphicsLayer { rotationZ = node.rotation },
                             onClick = {
-                                navController.navigate(
+                                rootNavController.navigate(
                                     "${RouteName.MEMO_DETAIL}?memoId=${Uri.encode(node.memo.identifier)}"
                                 ) { launchSingleTop = true }
                             }
