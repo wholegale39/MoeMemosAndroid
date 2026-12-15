@@ -24,4 +24,34 @@
             <extra android:name="action" android:value="search" />
         </intent>
     </shortcut>
+    <shortcut
+        android:shortcutId="voice"
+        android:enabled="true"
+        android:icon="@drawable/flomo_ic_home_input_mic"
+        android:shortcutShortLabel="@string/widget_voice_shortcut">
+        <intent
+            android:action="me.mudkip.moememos.action.NEW_VOICE"
+            android:targetPackage="me.mudkip.moememos"
+            android:targetClass="me.mudkip.moememos.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="aiAgent"
+        android:enabled="true"
+        android:icon="@drawable/flomo_ic_hub_pinwheel"
+        android:shortcutShortLabel="@string/widget_insight_shortcut">
+        <intent
+            android:action="me.mudkip.moememos.action.INSIGHT"
+            android:targetPackage="me.mudkip.moememos"
+            android:targetClass="me.mudkip.moememos.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="dailyReview"
+        android:enabled="true"
+        android:icon="@drawable/flomo_ic_clock_16"
+        android:shortcutShortLabel="@string/widget_daily_review_title">
+        <intent
+            android:action="me.mudkip.moememos.action.VIEW_DAILY_REVIEW"
+            android:targetPackage="me.mudkip.moememos"
+            android:targetClass="me.mudkip.moememos.MainActivity" />
+    </shortcut>
 </shortcuts> 

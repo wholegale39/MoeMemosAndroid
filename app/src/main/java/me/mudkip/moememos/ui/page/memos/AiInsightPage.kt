@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -51,6 +52,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -116,144 +118,234 @@ private val Lime = Color(0xFF57C46B)
 private val Teal = Color(0xFF3FC18E)
 
 private val InsightPerspectives: List<InsightPerspective> = listOf(
-    // ── 精选 ──
+    // ── 精选（12，按 flomo 5.7.0 实测顺序） ──
     InsightPerspective(
-        id = "daily_news", title = "每日新知", subtitle = "从你的一条笔记出发，延伸一点今天值得想的事",
+        id = "daily_news", title = "每日新知", subtitle = "从你的一条笔记出发，讲一个你还没记过的新知识点。",
         focus = "从最近的笔记里挑出一条最值得展开的，顺着它延伸出今天值得想的新知，温和、具体、有落点",
         tab = InsightTab.FEATURED, days = 2, tint = Violet, iconRes = R.drawable.flomo_ic_hub_pinwheel, isNew = true
     ),
     InsightPerspective(
-        id = "echo", title = "幸福回响", subtitle = "从笔记里，看见你最清晰的幸福来源",
+        id = "echo", title = "幸福回响", subtitle = "从笔记里，看见你最清楚的那一个幸福来源，它怎样悄悄滋养你，以及怎样再次发生。",
         focus = "从笔记里找出让作者真正感到幸福、满足的瞬间和反复出现的来源，说清楚它们为什么重要",
         tab = InsightTab.FEATURED, days = 30, tint = Leaf, iconRes = R.drawable.flomo_ic_hub_flower, isNew = true
     ),
     InsightPerspective(
-        id = "default", title = "默认洞察", subtitle = "找出笔记里反复出现的主题与情绪",
-        focus = "找出这段时间笔记里反复出现的主题、情绪和没说出口的在意，给一句温和的提醒",
+        id = "default", title = "默认洞察", subtitle = "找出笔记里反复出现的主题和没意识到的联系，凝练成一句你能带走的话",
+        focus = "找出这段时间笔记里反复出现的主题、情绪和没说出口的在意，凝练成一句能带走的话",
         tab = InsightTab.FEATURED, days = 30, tint = Apricot, iconRes = R.drawable.flomo_ic_hub_diamond
     ),
     InsightPerspective(
-        id = "mbti", title = "MBTI 分析", subtitle = "从笔记里推断你的 MBTI 类型",
+        id = "mbti", title = "MBTI 分析", subtitle = "从笔记里推断你的 MBTI 类型，每一维都给出依据",
         focus = "根据笔记里的表达方式、关注点和决策习惯，谨慎推断作者的 MBTI 倾向与依据，并注明这只是倾向而非定论",
         tab = InsightTab.FEATURED, days = 90, tint = Leaf, iconRes = R.drawable.flomo_ic_hub_grid
     ),
     InsightPerspective(
-        id = "values", title = "价值澄清", subtitle = "从笔记里找出你真正看重的东西",
+        id = "values", title = "价值澄清", subtitle = "从笔记里找出你真正看重的东西，从混乱回到核心",
         focus = "从笔记里找出作者真正看重、反复为之投入时间和情绪的价值，并指出哪些价值之间在互相拉扯",
         tab = InsightTab.FEATURED, days = 90, tint = Sky, iconRes = R.drawable.flomo_ic_hub_plus
     ),
     InsightPerspective(
-        id = "willing", title = "愿与不愿", subtitle = "从笔记里，看见你不想成为的人",
-        focus = "从笔记里，看见作者不愿成为什么样的人、不愿重复什么样的生活，以及作者正在用什么方式避开它",
+        id = "willing", title = "愿与不愿", subtitle = "从笔记里，看见你不想继续的生活，以及当下真正靠近的方向",
+        focus = "从笔记里，看见作者不愿继续什么样的生活、不愿成为什么样的人，以及作者当下真正想靠近的方向",
         tab = InsightTab.FEATURED, days = 30, tint = Indigo, iconRes = R.drawable.flomo_ic_hub_infinity, isNew = true
     ),
     InsightPerspective(
-        id = "five_wealth", title = "五种财富", subtitle = "看你在时间、关系、内心、身体与金钱上的投入",
-        focus = "从笔记里观察作者在时间、关系、内心、身体、金钱五个维度上的投入与失衡，各用一句话说清楚",
+        id = "five_wealth", title = "五种财富", subtitle = "看你在时间、关系、内心、身体和金钱上各自是否富足",
+        focus = "从笔记里观察作者在时间、关系、内心、身体、金钱五个维度上的投入与富足程度，各用一句话说清楚",
         tab = InsightTab.FEATURED, days = 90, tint = Lime, iconRes = R.drawable.flomo_ic_hub_star, isNew = true
     ),
     InsightPerspective(
-        id = "cbt", title = "CBT 疗法", subtitle = "找出笔记里最突出的一种自动化思维",
-        focus = "用认知行为疗法(CBT)的视角，找出笔记里最突出的自动化思维或认知扭曲，并给出温和、可执行的重新评估",
+        id = "cbt", title = "CBT 疗法", subtitle = "找出笔记里最突出的一个思维陷阱，给你马上能试的小练习",
+        focus = "用认知行为疗法(CBT)的视角，找出笔记里最突出的自动化思维或思维陷阱，并给出温和、马上能试的小练习",
         tab = InsightTab.FEATURED, days = 30, tint = Teal, iconRes = R.drawable.flomo_ic_hub_pinwheel
     ),
     InsightPerspective(
-        id = "zen", title = "禅定", subtitle = "从最近的记录里照见执念与放下",
-        focus = "以禅修内观的视角，指出笔记里反复出现的执念、焦虑与比较心，给出一次安静自省的提醒与可实践的放下练习",
-        tab = InsightTab.FEATURED, days = 30, tint = Indigo, iconRes = R.drawable.flomo_ic_hub_flower
+        id = "reverse", title = "逆向思考", subtitle = "通过芒格的逆向思维来考察笔记中的关键目标",
+        focus = "用芒格的逆向思维，先想清楚什么会让作者的目标彻底失败，再反推笔记中现在就该避免的事",
+        tab = InsightTab.FEATURED, days = 90, tint = Apricot, iconRes = R.drawable.flomo_ic_hub_target
+    ),
+    InsightPerspective(
+        id = "second_order", title = "二阶思考", subtitle = "顺着笔记里的做法往下推一步，看见被忽略的后果",
+        focus = "顺着笔记里的做法或判断往下多推一步，指出可能被忽略的二阶后果与连锁反应",
+        tab = InsightTab.FEATURED, days = 60, tint = Sky, iconRes = R.drawable.flomo_ic_hub_infinity
+    ),
+    InsightPerspective(
+        id = "life_dashboard", title = "人生仪表盘", subtitle = "给健康、工作、娱乐、爱各打一分，分清哪些卡点能改、哪些只能接受",
+        focus = "从笔记里给健康、工作、娱乐、爱四个维度各打一分并说明依据，分清哪些卡点能改、哪些只能接受",
+        tab = InsightTab.FEATURED, days = 30, tint = Lime, iconRes = R.drawable.flomo_ic_hub_grid
+    ),
+    InsightPerspective(
+        id = "action_guide", title = "行动指南", subtitle = "将笔记中的困惑与纠结转化为具体的行动建议",
+        focus = "把笔记中的困惑与纠结转化为具体、可执行的行动建议，最多三条，每条都能今天开始",
+        tab = InsightTab.FEATURED, days = 30, tint = Leaf, iconRes = R.drawable.flomo_ic_hub_star
     ),
 
-    // ── 回顾 ──
+    // ── 回顾（6） ──
     InsightPerspective(
-        id = "today_review", title = "今日回顾", subtitle = "把今天写下的每一条串成一句话",
-        focus = "回顾今天的笔记，归纳今天的状态、重点和情绪，最后用一句话收束今天",
-        tab = InsightTab.REVIEW, days = 1, tint = Apricot, iconRes = R.drawable.flomo_ic_hub_diamond
+        id = "friend_trace", title = "友情有迹", subtitle = "从笔记中，看见你当下靠近朋友的方式",
+        focus = "从笔记里看见作者当下靠近朋友、维系友情的方式，以及哪些关系在滋养作者",
+        tab = InsightTab.REVIEW, days = 90, tint = Violet, iconRes = R.drawable.flomo_ic_hub_flower
     ),
     InsightPerspective(
-        id = "week_review", title = "本周回顾", subtitle = "这周你在忙什么、想什么",
-        focus = "回顾这周的笔记，归纳这周的主线、反复出现的念头和完成/搁置的事",
+        id = "review_default", title = "默认洞察", subtitle = "找出笔记里反复出现的主题和没意识到的联系，凝练成一句你能带走的话",
+        focus = "找出这段时间笔记里反复出现的主题、情绪和没说出口的在意，凝练成一句能带走的话",
+        tab = InsightTab.REVIEW, days = 30, tint = Apricot, iconRes = R.drawable.flomo_ic_hub_diamond
+    ),
+    InsightPerspective(
+        id = "daily_affirm", title = "每日肯定", subtitle = "发现日记中值得骄傲的小事，温暖鼓励并启发成长",
+        focus = "从最近的日记里发现值得骄傲的小事，给出温暖的肯定，并启发下一步成长",
+        tab = InsightTab.REVIEW, days = 2, tint = Leaf, iconRes = R.drawable.flomo_ic_hub_star
+    ),
+    InsightPerspective(
+        id = "weekly_review", title = "每周复盘", subtitle = "让未来的你读完一周笔记，写回一封见证成长的信",
+        focus = "以未来自己的口吻读完这一周的笔记，写回一封见证成长的信",
         tab = InsightTab.REVIEW, days = 7, tint = Violet, iconRes = R.drawable.flomo_ic_hub_pinwheel
     ),
     InsightPerspective(
-        id = "month_review", title = "本月回顾", subtitle = "看见一个月的反复与变化",
-        focus = "回顾这个月的笔记，找出反复出现的主题和与上个月相比的变化",
-        tab = InsightTab.REVIEW, days = 30, tint = Sky, iconRes = R.drawable.flomo_ic_hub_target
+        id = "resource", title = "资源挖掘", subtitle = "画出你的依靠地图：内在、关系和外在，哪些在撑着你",
+        focus = "从笔记里画出作者的依靠地图：内在力量、人际关系、外部资源，各自哪些在撑着作者",
+        tab = InsightTab.REVIEW, days = 90, tint = Sky, iconRes = R.drawable.flomo_ic_hub_plus
     ),
     InsightPerspective(
-        id = "year_ago", title = "去年今日", subtitle = "看看去年今天的自己在想什么",
-        focus = "找出去年同期前后的笔记，对照今天的主题，说说这一年里作者发生了什么变化、什么没变",
-        tab = InsightTab.REVIEW, days = 365, tint = Leaf, iconRes = R.drawable.flomo_ic_hub_infinity
-    ),
-    InsightPerspective(
-        id = "streak", title = "记录轨迹", subtitle = "看见你坚持记录留下的痕迹",
-        focus = "从记录的连续性、频率和密度里，说说作者的记录习惯，以及坚持记录这件事背后在滋养什么",
-        tab = InsightTab.REVIEW, days = 90, tint = Apricot, iconRes = R.drawable.flomo_ic_hub_grid
+        id = "key_people", title = "关键人物", subtitle = "发现笔记中反复出现的名字，理解 TA 对你的影响",
+        focus = "找出笔记里反复出现的人名，理解这个人对作者意味着什么、带来了怎样的影响",
+        tab = InsightTab.REVIEW, days = 90, tint = Apricot, iconRes = R.drawable.flomo_ic_hub_flower
     ),
 
-    // ── 决策 ──
+    // ── 决策（8） ──
     InsightPerspective(
-        id = "pros_cons", title = "利弊梳理", subtitle = "把正在纠结的事摊开，列出正反面",
-        focus = "找出笔记里正在纠结的决定，客观列出利与弊，并指出作者内心更在意哪一面",
-        tab = InsightTab.DECISION, days = 30, tint = Apricot, iconRes = R.drawable.flomo_ic_hub_diamond
+        id = "dec_willing", title = "愿与不愿", subtitle = "从笔记里，看见你不想继续的生活，以及当下真正靠近的方向",
+        focus = "从笔记里，看见作者不愿继续什么样的生活、不愿成为什么样的人，以及作者当下真正想靠近的方向",
+        tab = InsightTab.DECISION, days = 30, tint = Indigo, iconRes = R.drawable.flomo_ic_hub_infinity
     ),
     InsightPerspective(
-        id = "decision_review", title = "决策复盘", subtitle = "做过的决定，回头看值不值",
-        focus = "回看作者近期做过的决定和之后的笔记，复盘当时的判断依据与后来的实际结果",
-        tab = InsightTab.DECISION, days = 90, tint = Violet, iconRes = R.drawable.flomo_ic_hub_target
+        id = "dec_values", title = "价值澄清", subtitle = "从笔记里找出你真正看重的东西，从混乱回到核心",
+        focus = "从笔记里找出作者真正看重、反复为之投入时间和情绪的价值，并指出哪些价值之间在互相拉扯",
+        tab = InsightTab.DECISION, days = 90, tint = Sky, iconRes = R.drawable.flomo_ic_hub_plus
     ),
     InsightPerspective(
-        id = "opportunity_cost", title = "机会成本", subtitle = "为了得到，你放弃了什么",
-        focus = "从笔记里看出作者为了当前的选择放弃了什么，这份交换值不值得，有没有被忽略的代价",
-        tab = InsightTab.DECISION, days = 60, tint = Sky, iconRes = R.drawable.flomo_ic_hub_infinity
+        id = "dec_reverse", title = "逆向思考", subtitle = "通过芒格的逆向思维来考察笔记中的关键目标",
+        focus = "用芒格的逆向思维，先想清楚什么会让作者的目标彻底失败，再反推笔记中现在就该避免的事",
+        tab = InsightTab.DECISION, days = 90, tint = Apricot, iconRes = R.drawable.flomo_ic_hub_target
     ),
     InsightPerspective(
-        id = "next_step", title = "下一步行动", subtitle = "把想法收束成一件今天能做的小事",
-        focus = "从最近的笔记里提炼出作者想做却还没做的事，收束成一件今天就能开始的最小具体行动",
-        tab = InsightTab.DECISION, days = 14, tint = Leaf, iconRes = R.drawable.flomo_ic_hub_star
-    ),
-
-    // ── 觉察 ──
-    InsightPerspective(
-        id = "emotion_map", title = "情绪地图", subtitle = "这段时间的情绪都落在哪里",
-        focus = "归纳这段时间笔记里出现的情绪，它们分别在哪些人、事、时间上反复出现",
-        tab = InsightTab.AWARENESS, days = 30, tint = Indigo, iconRes = R.drawable.flomo_ic_hub_pinwheel
+        id = "dec_second_order", title = "二阶思考", subtitle = "顺着笔记里的做法往下推一步，看见被忽略的后果",
+        focus = "顺着笔记里的做法或判断往下多推一步，指出可能被忽略的二阶后果与连锁反应",
+        tab = InsightTab.DECISION, days = 60, tint = Teal, iconRes = R.drawable.flomo_ic_hub_infinity
     ),
     InsightPerspective(
-        id = "trigger", title = "情绪触发点", subtitle = "什么最容易让你不安或兴奋",
-        focus = "找出笔记里最容易触发作者情绪波动或过度反应的情境，说清楚触发点背后的需要",
-        tab = InsightTab.AWARENESS, days = 60, tint = Apricot, iconRes = R.drawable.flomo_ic_hub_flower
+        id = "dec_action", title = "行动指南", subtitle = "将笔记中的困惑与纠结转化为具体的行动建议",
+        focus = "把笔记中的困惑与纠结转化为具体、可执行的行动建议，最多三条，每条都能今天开始",
+        tab = InsightTab.DECISION, days = 30, tint = Leaf, iconRes = R.drawable.flomo_ic_hub_star
     ),
     InsightPerspective(
-        id = "energy", title = "能量来源", subtitle = "什么在给你充电，什么在悄悄耗电",
-        focus = "从笔记里区分哪些人、事、习惯在给作者充电，哪些在消耗作者，并给出一个调整建议",
-        tab = InsightTab.AWARENESS, days = 30, tint = Leaf, iconRes = R.drawable.flomo_ic_hub_star
+        id = "multi_model", title = "多元思维", subtitle = "借芒格的决策方法，权衡机会成本与复利，多角度看笔记里的选择",
+        focus = "借芒格的多元思维模型，从机会成本、复利和多个学科角度权衡笔记里的选择",
+        tab = InsightTab.DECISION, days = 90, tint = Violet, iconRes = R.drawable.flomo_ic_hub_grid
     ),
     InsightPerspective(
-        id = "pattern", title = "认知模式", subtitle = "你反复掉进的同一种想法",
-        focus = "找出作者在笔记里反复出现的思维模式或自我叙事，温和地指出它，并说说它可能从哪里来",
-        tab = InsightTab.AWARENESS, days = 90, tint = Violet, iconRes = R.drawable.flomo_ic_hub_target
+        id = "first_principles", title = "追问本质", subtitle = "借亚里士多德的第一性原理，追问笔记背后的假设",
+        focus = "借第一性原理，追问笔记里的判断背后有哪些未说出口的假设，并把它们拆开检验",
+        tab = InsightTab.DECISION, days = 60, tint = Sky, iconRes = R.drawable.flomo_ic_hub_diamond
+    ),
+    InsightPerspective(
+        id = "main_contradiction", title = "主要矛盾", subtitle = "源自《矛盾论》，帮你识别笔记中的对立面，找到核心的矛盾",
+        focus = "源自《矛盾论》，识别笔记里相互对立的力量与需求，找出当下最核心的矛盾",
+        tab = InsightTab.DECISION, days = 30, tint = Apricot, iconRes = R.drawable.flomo_ic_hub_pinwheel
     ),
 
-    // ── 灵感 ──
+    // ── 觉察（13） ──
     InsightPerspective(
-        id = "connect", title = "灵感连线", subtitle = "把看似无关的笔记连起来",
-        focus = "从笔记里找出两条看似无关却暗相通的记录，把它们连起来并说出这个连接启发了什么",
-        tab = InsightTab.INSPIRATION, days = 90, tint = Violet, iconRes = R.drawable.flomo_ic_hub_infinity
+        id = "awa_echo", title = "幸福回响", subtitle = "从笔记里，看见你最清楚的那一个幸福来源，它怎样悄悄滋养你，以及怎样再次发生。",
+        focus = "从笔记里找出让作者真正感到幸福、满足的瞬间和反复出现的来源，说清楚它们为什么重要",
+        tab = InsightTab.AWARENESS, days = 30, tint = Leaf, iconRes = R.drawable.flomo_ic_hub_flower
     ),
     InsightPerspective(
-        id = "topic", title = "选题挖掘", subtitle = "从你的记录里长出可写的题目",
-        focus = "从作者的笔记里挖掘值得继续展开或写出来的选题，给出题目和每一题的一句话理由",
-        tab = InsightTab.INSPIRATION, days = 30, tint = Apricot, iconRes = R.drawable.flomo_ic_hub_pinwheel
+        id = "awa_wealth", title = "五种财富", subtitle = "看你在时间、关系、内心、身体和金钱上各自是否富足",
+        focus = "从笔记里观察作者在时间、关系、内心、身体、金钱五个维度上的投入与富足程度，各用一句话说清楚",
+        tab = InsightTab.AWARENESS, days = 90, tint = Lime, iconRes = R.drawable.flomo_ic_hub_star
     ),
     InsightPerspective(
-        id = "quote", title = "金句提炼", subtitle = "把散落的话磨成一句",
-        focus = "从作者的笔记里提炼出几句最像作者本人的话，可以略作润色但必须保留原意",
-        tab = InsightTab.INSPIRATION, days = 90, tint = Leaf, iconRes = R.drawable.flomo_ic_hub_star
+        id = "awa_mbti", title = "MBTI 分析", subtitle = "从笔记里推断你的 MBTI 类型，每一维都给出依据",
+        focus = "根据笔记里的表达方式、关注点和决策习惯，谨慎推断作者的 MBTI 倾向与依据，并注明这只是倾向而非定论",
+        tab = InsightTab.AWARENESS, days = 90, tint = Leaf, iconRes = R.drawable.flomo_ic_hub_grid
     ),
     InsightPerspective(
-        id = "counter", title = "反直觉观察", subtitle = "和你的直觉相反的一个发现",
-        focus = "从笔记里找出一个和作者自我认知相反、但证据充分的观察，温柔地指出来",
-        tab = InsightTab.INSPIRATION, days = 90, tint = Sky, iconRes = R.drawable.flomo_ic_hub_diamond
+        id = "awa_cbt", title = "CBT 疗法", subtitle = "找出笔记里最突出的一个思维陷阱，给你马上能试的小练习",
+        focus = "用认知行为疗法(CBT)的视角，找出笔记里最突出的自动化思维或思维陷阱，并给出温和、马上能试的小练习",
+        tab = InsightTab.AWARENESS, days = 30, tint = Teal, iconRes = R.drawable.flomo_ic_hub_pinwheel
+    ),
+    InsightPerspective(
+        id = "awa_dashboard", title = "人生仪表盘", subtitle = "给健康、工作、娱乐、爱各打一分，分清哪些卡点能改、哪些只能接受",
+        focus = "从笔记里给健康、工作、娱乐、爱四个维度各打一分并说明依据，分清哪些卡点能改、哪些只能接受",
+        tab = InsightTab.AWARENESS, days = 30, tint = Lime, iconRes = R.drawable.flomo_ic_hub_target
+    ),
+    InsightPerspective(
+        id = "heart_question", title = "心底之问", subtitle = "发现你反复问自己的问题，找到内心真正的困惑",
+        focus = "发现作者在笔记里反复问自己的问题，找到内心真正的困惑并试着回应它",
+        tab = InsightTab.AWARENESS, days = 90, tint = Indigo, iconRes = R.drawable.flomo_ic_hub_infinity
+    ),
+    InsightPerspective(
+        id = "seven_selves", title = "自我七面", subtitle = "从价值观、热情、抱负等七个方面，看清笔记里的你",
+        focus = "从价值观、热情、抱负、关系、习惯等七个方面，勾勒出笔记里的作者",
+        tab = InsightTab.AWARENESS, days = 90, tint = Violet, iconRes = R.drawable.flomo_ic_hub_pinwheel
+    ),
+    InsightPerspective(
+        id = "portrait", title = "个人画像", subtitle = "把笔记整理成一份完整的个人画像，最后给你一个定义",
+        focus = "把作者的笔记整理成一份完整的个人画像，最后用一个词或一句话给出定义",
+        tab = InsightTab.AWARENESS, days = 180, tint = Sky, iconRes = R.drawable.flomo_ic_hub_diamond
+    ),
+    InsightPerspective(
+        id = "blind_spot", title = "盲区探索", subtitle = "从笔记挖出三个你看不见却能改变你的真相",
+        focus = "从笔记里挖出三个作者自己看不见、却可能改变作者的真相，语气温和但坦诚",
+        tab = InsightTab.AWARENESS, days = 90, tint = Apricot, iconRes = R.drawable.flomo_ic_hub_flower
+    ),
+    InsightPerspective(
+        id = "soul_question", title = "灵魂拷问", subtitle = "找出笔记中的思维盲点并用尖锐问题推动反思",
+        focus = "找出笔记中的思维盲点，用两三个尖锐但不冒犯的问题推动作者反思",
+        tab = InsightTab.AWARENESS, days = 60, tint = Teal, iconRes = R.drawable.flomo_ic_hub_target
+    ),
+    InsightPerspective(
+        id = "meaning_radar", title = "意义雷达", subtitle = "解析笔记中的意义来源与缺口，定位你的动力核心",
+        focus = "解析笔记里意义的来源与缺口，定位作者真正的动力核心",
+        tab = InsightTab.AWARENESS, days = 90, tint = Leaf, iconRes = R.drawable.flomo_ic_hub_star
+    ),
+    InsightPerspective(
+        id = "act", title = "ACT 疗法", subtitle = "看你在和哪些情绪较劲，学着与它共处，找到下一步",
+        focus = "用接纳承诺疗法(ACT)的视角，看作者在和哪些情绪较劲，如何与它共处并迈出下一步",
+        tab = InsightTab.AWARENESS, days = 60, tint = Sky, iconRes = R.drawable.flomo_ic_hub_plus
+    ),
+    InsightPerspective(
+        id = "control", title = "可控之事", subtitle = "用斯多葛的控制二分法，分清哪些事值得你操心",
+        focus = "用斯多葛的控制二分法，帮作者分清哪些事可控、哪些不可控，把精力放回可控之处",
+        tab = InsightTab.AWARENESS, days = 30, tint = Indigo, iconRes = R.drawable.flomo_ic_hub_grid
+    ),
+
+    // ── 灵感（5） ──
+    InsightPerspective(
+        id = "insp_news", title = "每日新知", subtitle = "从你的一条笔记出发，讲一个你还没记过的新知识点。",
+        focus = "从最近的笔记里挑出一条最值得展开的，顺着它延伸出今天值得想的新知，温和、具体、有落点",
+        tab = InsightTab.INSPIRATION, days = 2, tint = Violet, iconRes = R.drawable.flomo_ic_hub_pinwheel
+    ),
+    InsightPerspective(
+        id = "compound_flywheel", title = "复利飞轮", subtitle = "从笔记中找出自己的需求与优势，将其组织成复用的复利飞轮",
+        focus = "从笔记里找出作者的需求与优势，把它们组织成一个可以反复复用的复利飞轮",
+        tab = InsightTab.INSPIRATION, days = 90, tint = Lime, iconRes = R.drawable.flomo_ic_hub_infinity
+    ),
+    InsightPerspective(
+        id = "counter_intuition", title = "反直觉洞见", subtitle = "从笔记中挖掘反直觉的洞见，用案例和行动说透道理",
+        focus = "从笔记里挖掘反直觉的洞见，用案例和可执行的行动把道理说透",
+        tab = InsightTab.INSPIRATION, days = 90, tint = Apricot, iconRes = R.drawable.flomo_ic_hub_diamond
+    ),
+    InsightPerspective(
+        id = "director", title = "导演视角", subtitle = "用导演视角分析笔记，看如何改写人生剧本",
+        focus = "用导演的视角分析笔记里的人生片段，看作者可以怎样改写接下来的剧本",
+        tab = InsightTab.INSPIRATION, days = 90, tint = Violet, iconRes = R.drawable.flomo_ic_hub_star
+    ),
+    InsightPerspective(
+        id = "topic_extension", title = "主题延伸", subtitle = "以写书的视角，探索笔记中的主题并找到延伸方向",
+        focus = "以写一本书的视角，梳理笔记里的主题，并找到值得继续延伸的方向",
+        tab = InsightTab.INSPIRATION, days = 90, tint = Sky, iconRes = R.drawable.flomo_ic_hub_target
     ),
 )
 
@@ -674,23 +766,17 @@ private fun InsightHub(
         InsightRing(size = 48.dp, modifier = Modifier.align(Alignment.CenterHorizontally))
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 渐变标题：先画文字、再用横向蓝→绿刷一遍 SrcIn，旧版 Compose 也能用
+        // 渐变标题：直接给文字上横向蓝→绿渐变画刷（Compose 1.10 的 TextStyle(brush=...)）
         Text(
             text = R.string.insight_pick_scope.string,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.Black,
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .drawWithContent {
-                    drawContent()
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            listOf(Color(0xFF5B8BF0), Color(0xFF3FC98F))
-                        ),
-                        blendMode = BlendMode.SrcIn
-                    )
-                }
+            style = TextStyle(
+                brush = Brush.horizontalGradient(
+                    listOf(Color(0xFF5B8BF0), Color(0xFF3FC98F))
+                ),
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold
+            ),
+            modifier = Modifier.align(Alignment.CenterHorizontally)
         )
 
         Spacer(modifier = Modifier.height(26.dp))
@@ -863,7 +949,11 @@ private fun PerspectiveCard(
             )
             .noRippleClick(onClick = onClick)
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 13.dp)) {
+        Column(
+            modifier = Modifier
+                .padding(horizontal = 14.dp, vertical = 13.dp)
+                .heightIn(min = 126.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     painter = painterResource(perspective.iconRes),
@@ -925,8 +1015,9 @@ private fun PerspectiveCard(
             Text(
                 text = perspective.subtitle,
                 fontSize = 12.sp,
+                lineHeight = 18.sp,
                 color = Color(0xFF9D9D9D),
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

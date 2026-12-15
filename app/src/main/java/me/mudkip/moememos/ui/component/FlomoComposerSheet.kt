@@ -3,6 +3,7 @@ package me.mudkip.moememos.ui.component
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -103,6 +104,9 @@ fun FlomoComposerSheet(
     val undoStack = remember { mutableStateListOf<TextFieldValue>() }
     val redoStack = remember { mutableStateListOf<TextFieldValue>() }
 
+    // 实测 flomo 5.7.0：悬浮格式条默认收起，点底部工具条的「…」才展开/收起
+    var formatBarVisible by remember { mutableStateOf(false) }
+
     fun commit(next: TextFieldValue) {
         if (next.text != value.text) {
             undoStack.add(value)
@@ -184,7 +188,8 @@ fun FlomoComposerSheet(
             )
         }
 
-        // 悬浮格式条：白胶囊 + 轻描边 + 轻阴影
+        // 悬浮格式条：白胶囊 + 轻描边 + 轻阴影（点底部「…」展开）
+        if (formatBarVisible) {
         Row(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
@@ -264,6 +269,7 @@ fun FlomoComposerSheet(
                 )
             }
         }
+        }
 
         Spacer(modifier = Modifier.height(6.dp))
 
@@ -272,6 +278,8 @@ fun FlomoComposerSheet(
             value = value,
             commit = ::commit,
             canSend = canSend,
+            formatBarVisible = formatBarVisible,
+            onToggleFormat = { formatBarVisible = !formatBarVisible },
             onPickImages = onPickImages,
             onPickVideos = onPickVideos,
             onPickFile = onPickFile,
@@ -293,6 +301,8 @@ private fun ComposerBottomBar(
     value: TextFieldValue,
     commit: (TextFieldValue) -> Unit,
     canSend: Boolean,
+    formatBarVisible: Boolean,
+    onToggleFormat: () -> Unit,
     onPickImages: () -> Unit,
     onPickVideos: () -> Unit,
     onPickFile: () -> Unit,
@@ -371,15 +381,18 @@ private fun ComposerBottomBar(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFF3F3F3))
-                    .clickable { moreExpanded = true },
+                    .background(if (formatBarVisible) Color(0xFFE9E9E9) else Color(0xFFF3F3F3))
+                    .combinedClickable(
+                        onClick = onToggleFormat,
+                        onLongClick = { moreExpanded = true }
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(R.drawable.flomo_ic_ellipsis_16),
                     contentDescription = stringResource(R.string.composer_more_tools),
                     modifier = Modifier.size(16.dp),
-                    tint = Color(0xFF323232)
+                    tint = if (formatBarVisible) Color(0xFF1F1F1F) else Color(0xFF323232)
                 )
             }
             DropdownMenu(

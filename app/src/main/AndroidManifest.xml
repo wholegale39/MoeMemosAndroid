@@ -155,6 +155,176 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/quick_capture_3_info" />
         </receiver>
+        <!-- 本周统计 · 方格 -->
+        <receiver
+            android:name=".widget.WeekCountGridWidgetReceiver"
+            android:label="@string/widget_week_grid_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/extra_week_grid_info" />
+        </receiver>
+
+        <!-- 本周统计 · 柱状 -->
+        <receiver
+            android:name=".widget.WeekCountBarWidgetReceiver"
+            android:label="@string/widget_week_bar_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/extra_week_bar_info" />
+        </receiver>
+
+        <!-- 本月统计 · 方格 -->
+        <receiver
+            android:name=".widget.MonthCountGridWidgetReceiver"
+            android:label="@string/widget_month_grid_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/extra_month_grid_info" />
+        </receiver>
+
+        <!-- 本月统计 · 柱状 -->
+        <receiver
+            android:name=".widget.MonthCountBarWidgetReceiver"
+            android:label="@string/widget_month_bar_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/extra_month_bar_info" />
+        </receiver>
+
+        <!-- 搜索条 · 日间 -->
+        <receiver
+            android:name=".widget.DaySearchWidgetReceiver"
+            android:label="@string/widget_search_day_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/extra_search_day_info" />
+        </receiver>
+
+        <!-- 搜索条 · 夜间 -->
+        <receiver
+            android:name=".widget.NightSearchWidgetReceiver"
+            android:label="@string/widget_search_night_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/extra_search_night_info" />
+        </receiver>
+
+        <!-- 置顶 · 大卡片 -->
+        <receiver
+            android:name=".widget.TopBigWidgetReceiver"
+            android:label="@string/widget_top_big_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/extra_top_big_info" />
+        </receiver>
+
+        <!-- 置顶 · 小卡片 -->
+        <receiver
+            android:name=".widget.TopSmallWidgetReceiver"
+            android:label="@string/widget_top_small_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/extra_top_small_info" />
+        </receiver>
+
+        <!-- 每日回顾 · 大卡片 -->
+        <receiver
+            android:name=".widget.DayBigWidgetReceiver"
+            android:label="@string/widget_day_big_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/extra_day_big_info" />
+        </receiver>
+
+        <!-- 每日回顾 · 小卡片 -->
+        <receiver
+            android:name=".widget.DaySmallWidgetReceiver"
+            android:label="@string/widget_day_small_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/extra_day_small_info" />
+        </receiver>
+
+        <!-- 每日回顾 · 迷你 -->
+        <receiver
+            android:name=".widget.DayTinyWidgetReceiver"
+            android:label="@string/widget_day_tiny_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/extra_day_tiny_info" />
+        </receiver>
+
+        <!-- 快速录入 -->
+        <receiver
+            android:name=".widget.QuickEntryWidgetReceiver"
+            android:label="@string/widget_quick_entry_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/extra_quick_entry_info" />
+        </receiver>
+
+        <!-- 快捷设置磁贴 · 记一笔 -->
+        <service
+            android:name=".widget.QuickMemoTileService"
+            android:label="@string/quick_tile_label"
+            android:icon="@drawable/ic_shortcut_add"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.ACTIVE_TILE"
+                android:value="false" />
+        </service>
     </application>
 
 </manifest>

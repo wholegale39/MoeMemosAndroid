@@ -215,6 +215,12 @@ fun Navigation() {
             MainActivity.ACTION_NEW_VOICE -> {
                 navController.navigate(RouteName.INPUT_VOICE)
             }
+            MainActivity.ACTION_SEARCH -> {
+                navController.navigate(RouteName.SEARCH)
+            }
+            MainActivity.ACTION_INSIGHT -> {
+                navController.navigate(RouteName.AI_INSIGHT)
+            }
             MainActivity.ACTION_EDIT_MEMO -> {
                 val memoId = intent.getStringExtra(MainActivity.EXTRA_MEMO_ID)
                 if (memoId != null) {

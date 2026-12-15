@@ -50,10 +50,19 @@ import me.mudkip.moememos.ext.popBackStackIfLifecycleIsResumed
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ui.component.noRippleClick
 import me.mudkip.moememos.viewmodel.LocalMemos
+import me.mudkip.moememos.widget.DaySearchWidgetReceiver
 import me.mudkip.moememos.widget.MemoryGlanceWidgetReceiver
+import me.mudkip.moememos.widget.MonthCountBarWidgetReceiver
+import me.mudkip.moememos.widget.MonthCountGridWidgetReceiver
+import me.mudkip.moememos.widget.NightSearchWidgetReceiver
 import me.mudkip.moememos.widget.QuickCaptureBrandWidgetReceiver
 import me.mudkip.moememos.widget.QuickCaptureMindWidgetReceiver
 import me.mudkip.moememos.widget.QuickCaptureWriteWidgetReceiver
+import me.mudkip.moememos.widget.QuickEntryWidgetReceiver
+import me.mudkip.moememos.widget.TopBigWidgetReceiver
+import me.mudkip.moememos.widget.TopSmallWidgetReceiver
+import me.mudkip.moememos.widget.WeekCountBarWidgetReceiver
+import me.mudkip.moememos.widget.WeekCountGridWidgetReceiver
 
 /**
  * 「添加小部件」页，照 flomo 新版截图还原：
@@ -189,7 +198,11 @@ fun WidgetGalleryPage(navController: NavHostController) {
                     Spacer(modifier = Modifier.height(14.dp))
                     AddToDesktopButton { pin(QuickCaptureWriteWidgetReceiver::class.java) }
                 }
-                Spacer(modifier = Modifier.weight(1f))
+                Column(modifier = Modifier.weight(1f)) {
+                    QuickEntryPreviewCard(modifier = Modifier.fillMaxWidth().height(116.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
+                    AddToDesktopButton { pin(QuickEntryWidgetReceiver::class.java) }
+                }
             }
         }
 
@@ -213,6 +226,105 @@ fun WidgetGalleryPage(navController: NavHostController) {
         Spacer(modifier = Modifier.height(14.dp))
         AddToDesktopButton(modifier = Modifier.align(Alignment.CenterHorizontally)) {
             pin(MemoryGlanceWidgetReceiver::class.java)
+        }
+
+        // ── 统计（本周 / 本月的方格、柱状） ──
+        Spacer(modifier = Modifier.height(34.dp))
+        Text(
+            text = R.string.widget_stats_title.string,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF1F1F1F),
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = R.string.widget_stats_sub.string,
+            fontSize = 14.sp,
+            color = Color(0xFF9D9D9D),
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Column(modifier = Modifier.padding(horizontal = 26.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(30.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    StatsPreviewCard(week = true, grid = true, modifier = Modifier.fillMaxWidth().height(112.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
+                    AddToDesktopButton { pin(WeekCountGridWidgetReceiver::class.java) }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    StatsPreviewCard(week = false, grid = false, modifier = Modifier.fillMaxWidth().height(112.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
+                    AddToDesktopButton { pin(MonthCountBarWidgetReceiver::class.java) }
+                }
+            }
+            Spacer(modifier = Modifier.height(22.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(30.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    StatsPreviewCard(week = true, grid = false, modifier = Modifier.fillMaxWidth().height(112.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
+                    AddToDesktopButton { pin(WeekCountBarWidgetReceiver::class.java) }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    StatsPreviewCard(week = false, grid = true, modifier = Modifier.fillMaxWidth().height(112.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
+                    AddToDesktopButton { pin(MonthCountGridWidgetReceiver::class.java) }
+                }
+            }
+        }
+
+        // ── 搜索（日间 / 夜间） ──
+        Spacer(modifier = Modifier.height(34.dp))
+        Text(
+            text = R.string.widget_search_title.string,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF1F1F1F),
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = R.string.widget_search_sub.string,
+            fontSize = 14.sp,
+            color = Color(0xFF9D9D9D),
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Column(modifier = Modifier.padding(horizontal = 30.dp)) {
+            SearchPreviewCard(night = false, modifier = Modifier.fillMaxWidth())
+            Spacer(modifier = Modifier.height(12.dp))
+            AddToDesktopButton { pin(DaySearchWidgetReceiver::class.java) }
+            Spacer(modifier = Modifier.height(20.dp))
+            SearchPreviewCard(night = true, modifier = Modifier.fillMaxWidth())
+            Spacer(modifier = Modifier.height(12.dp))
+            AddToDesktopButton { pin(NightSearchWidgetReceiver::class.java) }
+        }
+
+        // ── 置顶 ──
+        Spacer(modifier = Modifier.height(34.dp))
+        Text(
+            text = R.string.widget_top_title.string,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF1F1F1F),
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = R.string.widget_top_sub.string,
+            fontSize = 14.sp,
+            color = Color(0xFF9D9D9D),
+            modifier = Modifier.align(Alignment.CenterHorizontally)
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Column(modifier = Modifier.padding(horizontal = 30.dp)) {
+            TopPreviewCard(big = true, modifier = Modifier.fillMaxWidth())
+            Spacer(modifier = Modifier.height(14.dp))
+            AddToDesktopButton { pin(TopBigWidgetReceiver::class.java) }
+            Spacer(modifier = Modifier.height(20.dp))
+            TopPreviewCard(big = false, modifier = Modifier.fillMaxWidth())
+            Spacer(modifier = Modifier.height(14.dp))
+            AddToDesktopButton { pin(TopSmallWidgetReceiver::class.java) }
         }
         Spacer(modifier = Modifier.height(32.dp))
     }
@@ -467,6 +579,209 @@ private fun AddToDesktopButton(
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color.White
+        )
+    }
+}
+
+@Composable
+private fun QuickEntryPreviewCard(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .previewCard(116.dp)
+            .padding(14.dp)
+    ) {
+        Text(
+            text = "memos",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF30CF79)
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = R.string.widget_preview_quick_entry.string,
+                fontSize = 13.sp,
+                color = Color(0xFF9D9D9D)
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFF30CF79)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.flomo_ic_home_input_plus),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = Color.White
+                )
+            }
+        }
+    }
+}
+
+/** 统计预览卡：本周/本月 + 大数字 + 迷你方格/柱状。 */
+@Composable
+private fun StatsPreviewCard(week: Boolean, grid: Boolean, modifier: Modifier = Modifier) {
+    val weekCounts = listOf(1, 0, 3, 2, 0, 4, 2)
+    val monthCounts = List(30) { i -> (i * 7 + 3) % 5 }
+    val counts = if (week) weekCounts else monthCounts
+    val total = if (week) 89 else 135
+    Column(
+        modifier = modifier
+            .previewCard(112.dp)
+            .padding(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "memos",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF30CF79)
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = (if (week) R.string.widget_preview_week else R.string.widget_preview_month).string,
+                fontSize = 10.sp,
+                color = Color(0xFFB5B5B5)
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = total.toString(),
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF323232)
+            )
+            Text(
+                text = " " + R.string.widget_preview_count_unit.string,
+                fontSize = 11.sp,
+                color = Color(0xFF9D9D9D)
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            if (grid && week) {
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    counts.forEach { c ->
+                        Box(
+                            modifier = Modifier
+                                .width(7.dp)
+                                .height(18.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(if (c > 0) Color(0xFF30CF79) else Color(0xFFEDEDED))
+                        )
+                    }
+                }
+            } else if (grid) {
+                Column {
+                    counts.chunked(10).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            row.forEach { c ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(if (c > 0) Color(0xFF30CF79) else Color(0xFFEDEDED))
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
+                    }
+                }
+            } else {
+                val maxCount = (counts.maxOrNull() ?: 1).coerceAtLeast(1)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(if (week) 3.dp else 2.dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    counts.forEach { c ->
+                        val h = (6 + 22 * c / maxCount).dp
+                        Box(
+                            modifier = Modifier
+                                .width(if (week) 7.dp else 4.dp)
+                                .height(h)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(if (c > 0) Color(0xFF30CF79) else Color(0xFFEDEDED))
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 搜索条预览：日间白底 / 夜间深底。 */
+@Composable
+private fun SearchPreviewCard(night: Boolean, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        modifier = modifier
+            .height(40.dp)
+            .clip(shape)
+            .background(if (night) Color(0xFF1F1F1F) else Color.White)
+            .border(1.dp, if (night) Color(0xFF2E2E2E) else Color(0xFFF0F0F0), shape)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.flomo_ic_lucide_search),
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = if (night) Color(0xFFBDBDBD) else Color(0xFF9D9D9D)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = R.string.widget_preview_search_hint.string,
+            fontSize = 13.sp,
+            color = if (night) Color(0xFFBDBDBD) else Color(0xFF9D9D9D)
+        )
+    }
+}
+
+/** 置顶预览：大/小两种卡片。 */
+@Composable
+private fun TopPreviewCard(big: Boolean, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(Color.White)
+            .border(1.dp, Color(0xFFF0F0F0), shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = R.string.widget_preview_top_label.string,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF30CF79)
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = R.string.widget_preview_date.string,
+                fontSize = 11.sp,
+                color = Color(0xFFC4C4C4)
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = R.string.widget_preview_quote.string,
+            fontSize = 13.sp,
+            lineHeight = 21.sp,
+            color = Color(0xFF6B6B6B),
+            maxLines = if (big) 3 else 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

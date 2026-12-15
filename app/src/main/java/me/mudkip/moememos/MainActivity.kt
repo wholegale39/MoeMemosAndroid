@@ -25,6 +25,8 @@ class MainActivity : FragmentActivity() {
     companion object {
         const val ACTION_NEW_MEMO = "me.mudkip.moememos.action.NEW_MEMO"
         const val ACTION_NEW_VOICE = "me.mudkip.moememos.action.NEW_VOICE"
+        const val ACTION_SEARCH = "me.mudkip.moememos.action.SEARCH"
+        const val ACTION_INSIGHT = "me.mudkip.moememos.action.INSIGHT"
         const val ACTION_EDIT_MEMO = "me.mudkip.moememos.action.EDIT_MEMO"
         const val ACTION_VIEW_MEMO = "me.mudkip.moememos.action.VIEW_MEMO"
         const val ACTION_VIEW_DAILY_REVIEW = "me.mudkip.moememos.action.VIEW_DAILY_REVIEW"
