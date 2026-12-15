@@ -455,6 +455,7 @@ fun SideDrawer(
             DrawerMenuRow(
                 label = R.string.trash.string,
                 iconRes = R.drawable.flomo_ic_lucide_trash_2,
+                indent = 3.dp,
                 onClick = { navigateRoot(RouteName.TRASH) }
             )
         }
@@ -462,6 +463,7 @@ fun SideDrawer(
             DrawerMenuRow(
                 label = R.string.drawer_help_center.string,
                 iconRes = R.drawable.flomo_ic_help_circle,
+                indent = 3.dp,
                 onClick = { showHelpCenter = true }
             )
         }
@@ -795,7 +797,9 @@ private fun DrawerMenuRow(
             .clip(shape)
             .background(if (selected) DrawerGreen else Color.Transparent)
             .clickable(onClick = onClick)
-            .padding(start = 12.dp + indent, end = 4.dp)
+            // flomo 5.7.0 真机实测：主菜单文字 x=193px(55dp)、图标中心 37dp，
+            // 即 22dp 抽屉内边距 + 2dp 行留白 + 5dp 行内留白 + 16dp 图标 + 10dp 间距。
+            .padding(start = 5.dp + indent, end = 4.dp)
             .heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
