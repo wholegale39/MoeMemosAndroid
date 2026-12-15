@@ -184,8 +184,8 @@ fun MemosHomePage(
                         { scope.launch { it.open() } }
                     },
                     onSearchClick = { navController.navigate(RouteName.SEARCH) },
-                    title = currentUser?.name?.takeIf { it.isNotBlank() }
-                        ?: R.string.moe_memos.string,
+                    // 顶栏名字固定显示 memos（跟侧边栏一致，不再回退成 Moe Memos）
+                    title = "memos",
                     onTitleClick = { rootNavController.navigate(RouteName.ACCOUNT) },
                     // flomo 顶栏右侧只有一枚搜索。这里也不放同步按钮：
                     // 同步仍然可用（下拉刷新 + 详情页），但不在标题行抢位置。
@@ -215,7 +215,7 @@ fun MemosHomePage(
                 onOpen = { showComposer = true },
                 onAdd = { showAttachSheet = true },
                 onMic = { showVoice = true },
-                onQuick = { showComposer = true },
+                onQuick = { navController.navigate(RouteName.AI_INSIGHT) },
             )
         },
 

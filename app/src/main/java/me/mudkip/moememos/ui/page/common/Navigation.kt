@@ -33,6 +33,8 @@ import me.mudkip.moememos.ui.page.account.AccountPage
 import me.mudkip.moememos.ui.page.account.AddAccountPage
 import me.mudkip.moememos.ui.page.login.LoginPage
 import me.mudkip.moememos.ui.page.memoinput.MemoInputPage
+import me.mudkip.moememos.ui.page.memos.ArchivedMemoPage
+import me.mudkip.moememos.ui.page.memos.ExplorePage
 import me.mudkip.moememos.ui.page.memos.MemoDetailPage
 import me.mudkip.moememos.ui.page.memos.MemosPage
 import me.mudkip.moememos.ui.page.memos.SearchPage
@@ -164,6 +166,16 @@ fun Navigation() {
 
                 composable(RouteName.TRASH) {
                     TrashPage(navController = navController)
+                }
+
+                // 「归档 / 发现」原本只注册在 MemosNavigation 嵌套图里，
+                // 现在从设置页的「更多功能」进入，需要根图里也注册一份。
+                composable(RouteName.ARCHIVED) {
+                    ArchivedMemoPage()
+                }
+
+                composable(RouteName.EXPLORE) {
+                    ExplorePage()
                 }
 
                 composable("${RouteName.TAG}/{tag}") { entry ->

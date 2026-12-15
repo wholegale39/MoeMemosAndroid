@@ -71,12 +71,16 @@ fun FlomoComposerBar(
 ) {
     val shape = RoundedCornerShape(24.dp)
     val stroke = Color(0x1A000000)
+    // flomo 5.7.0 真机 bounds（1320×2868 @3.5x）：
+    // 胶囊 84..1040px、右侧圆 1068..1236px、高 168px（48dp），底部留白 148px（42dp）。
+    // 即左右屏边距 24dp（不是 8dp）、胶囊与圆间隔 8dp、输入区两枚图标各占 48dp。
+    val iconTint = Color(0xFF454545)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
@@ -101,13 +105,13 @@ fun FlomoComposerBar(
                     onClick = onOpen,
                     onLongClick = onMic
                 )
-                .padding(start = 4.dp, end = 2.dp),
+                .padding(horizontal = 0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // homeAddButton：20dp 的「+」，点击区 40dp；点它是「添加照片/视频/附件」
+            // homeAddButton：48dp 点击区，20dp 的「+」；点它是「添加照片/视频/附件」
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onAdd),
                 contentAlignment = Alignment.Center
@@ -116,23 +120,21 @@ fun FlomoComposerBar(
                     painter = painterResource(R.drawable.flomo_ic_home_input_plus),
                     contentDescription = stringResource(R.string.composer_add_attachment),
                     modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurface
+                    tint = iconTint
                 )
             }
-            Spacer(modifier = Modifier.width(2.dp))
             Text(
                 text = hint,
                 style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Color(0xFF949494),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            // homeVoiceButton：48dp 点击区、14dp 留白 → 20dp 图形、无水波纹底色
+            // homeVoiceButton：48dp 点击区 → 20dp 图形、无水波纹底色
             Box(
                 modifier = Modifier
-                    .height(48.dp)
-                    .width(44.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -145,7 +147,7 @@ fun FlomoComposerBar(
                     painter = painterResource(R.drawable.flomo_ic_home_input_mic),
                     contentDescription = stringResource(R.string.voice_input),
                     modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurface
+                    tint = iconTint
                 )
             }
         }
@@ -169,11 +171,12 @@ fun FlomoComposerBar(
                 .clickable(onClick = onQuick ?: onOpen),
             contentAlignment = Alignment.Center
         ) {
+            // flomo 这里是「AI Agent」对话气泡+四角星图标（ic_home_agent），不是铅笔
             Icon(
-                painter = painterResource(R.drawable.flomo_ic_lucide_pencil),
-                contentDescription = stringResource(R.string.composer_more_tools),
+                painter = painterResource(R.drawable.flomo_ic_home_agent),
+                contentDescription = stringResource(R.string.widget_insight_shortcut),
                 modifier = Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.onSurface
+                tint = iconTint
             )
         }
     }

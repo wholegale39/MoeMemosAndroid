@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -125,6 +126,8 @@ fun SideDrawer(
     var tagToMove by remember { mutableStateOf<String?>(null) }
     var tagToDelete by remember { mutableStateOf<String?>(null) }
     var showTagSort by remember { mutableStateOf(false) }
+    var showHelpCenter by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
 
     // 置顶 / 手排顺序 / 标签 emoji 都是纯客户端偏好，跟随账号存在本地 DataStore。
     val settings by context.settingsDataStore.data.collectAsState(initial = Settings())
@@ -332,7 +335,6 @@ fun SideDrawer(
             DrawerMenuRow(
                 label = R.string.drawer_ai_agent.string,
                 iconRes = R.drawable.flomo_icon_ai_agent,
-                badge = R.string.beta_tag.string,
                 onClick = { navigate(RouteName.SEARCH) }
             )
         }
@@ -446,29 +448,22 @@ fun SideDrawer(
             }
         }
 
-        item { DrawerSectionLabel(R.string.drawer_more.string) }
-        val moreEntries = buildList {
-            if (hasExplore) add(R.string.explore.string to RouteName.EXPLORE)
-            add(R.string.resources.string to RouteName.RESOURCE)
-            add(R.string.archived.string to RouteName.ARCHIVED)
-            add(R.string.stats.string to RouteName.STATS)
-            add(R.string.archive_browse.string to RouteName.ARCHIVE_BROWSE)
-            add(R.string.trash.string to RouteName.TRASH)
-            add(R.string.settings.string to RouteName.SETTINGS)
+        // flomo 的抽屉最底部只有两项：回收站和帮助中心（设置走右上角齿轮）。
+        // 本站特有的「发现 / 资源 / 归档 / 我的统计 / 按月归档」挪到设置页的「更多功能」里。
+        item { Spacer(modifier = Modifier.height(10.dp)) }
+        item {
+            DrawerMenuRow(
+                label = R.string.trash.string,
+                iconRes = R.drawable.flomo_ic_lucide_trash_2,
+                onClick = { navigateRoot(RouteName.TRASH) }
+            )
         }
-        moreEntries.forEach { (label, route) ->
-            item(key = "more-$route") {
-                DrawerSecondaryItem(
-                    label = label,
-                    onClick = {
-                        if (route == RouteName.EXPLORE || route == RouteName.ARCHIVED) {
-                            navigate(route)
-                        } else {
-                            navigateRoot(route)
-                        }
-                    }
-                )
-            }
+        item {
+            DrawerMenuRow(
+                label = R.string.drawer_help_center.string,
+                iconRes = R.drawable.flomo_ic_help_circle,
+                onClick = { showHelpCenter = true }
+            )
         }
 
         item { Spacer(modifier = Modifier.height(24.dp)) }
@@ -563,6 +558,27 @@ fun SideDrawer(
             confirmButton = {
                 TextButton(onClick = { showWechatHint = false }) {
                     Text(R.string.confirm.string)
+                }
+            }
+        )
+    }
+
+    if (showHelpCenter) {
+        AlertDialog(
+            onDismissRequest = { showHelpCenter = false },
+            title = { Text(R.string.drawer_help_center.string) },
+            text = { Text(R.string.help_center_desc.string) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showHelpCenter = false
+                    uriHandler.openUri("https://github.com/wholegale39/MoeMemosAndroid")
+                }) {
+                    Text(R.string.help_center_open_docs.string)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showHelpCenter = false }) {
+                    Text(R.string.close.string)
                 }
             }
         )
@@ -709,7 +725,10 @@ private fun DrawerContribution(
                 }
             }
             Spacer(modifier = Modifier.height(6.dp))
-            Box(modifier = Modifier.fillMaxWidth().height(14.dp)) {
+            // 之前这里写死 height(14.dp)：Text 被 maxHeight 压到 14dp 后，
+            // 中文字形下半截被裁掉（截图里「8月…12月」只剩上半截）。
+            // 改成 heightIn(min = 16.dp) + 明确 lineHeight，让月份完整显示。
+            Box(modifier = Modifier.fillMaxWidth().heightIn(min = 16.dp)) {
                 for (week in 0 until weeks) {
                     val weekDate = gridStart.plusDays((week * 7).toLong())
                     val previous = gridStart.plusDays(((week - 1) * 7).toLong())
@@ -717,6 +736,7 @@ private fun DrawerContribution(
                         Text(
                             text = "${weekDate.monthValue}月",
                             fontSize = 10.sp,
+                            lineHeight = 13.sp,
                             color = DrawerHint,
                             maxLines = 1,
                             softWrap = false,

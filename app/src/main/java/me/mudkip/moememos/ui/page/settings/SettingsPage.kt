@@ -10,6 +10,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Edit
@@ -333,6 +338,44 @@ fun SettingsPage(
                     enabled = appLockToggleEnabled,
                 ) {
                     setAppLockEnabled(!settings.appLockEnabled)
+                }
+            }
+
+            // 原来挂在侧边栏底部「更多」里的本站入口，挪到这里；
+            // 侧边栏底部只保留 flomo 的「回收站 / 帮助中心」。
+            item {
+                SettingSectionLabel(R.string.settings_section_more.string)
+            }
+
+            item {
+                SettingItem(icon = Icons.Outlined.BarChart, text = R.string.stats.string) {
+                    navController.navigate(RouteName.STATS)
+                }
+            }
+
+            item {
+                SettingItem(icon = Icons.Outlined.CalendarMonth, text = R.string.archive_browse.string) {
+                    navController.navigate(RouteName.ARCHIVE_BROWSE)
+                }
+            }
+
+            item {
+                SettingItem(icon = Icons.Outlined.Archive, text = R.string.archived.string) {
+                    navController.navigate(RouteName.ARCHIVED)
+                }
+            }
+
+            item {
+                SettingItem(icon = Icons.Outlined.Folder, text = R.string.resources.string) {
+                    navController.navigate(RouteName.RESOURCE)
+                }
+            }
+
+            if (currentAccount !is Account.Local) {
+                item {
+                    SettingItem(icon = Icons.Outlined.Explore, text = R.string.explore.string) {
+                        navController.navigate(RouteName.EXPLORE)
+                    }
                 }
             }
 

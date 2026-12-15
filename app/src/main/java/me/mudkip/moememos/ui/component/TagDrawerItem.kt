@@ -120,16 +120,24 @@ fun TagDrawerItem(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = (17 + 35 * depth).dp, end = 6.dp),
+                .padding(start = (10 + 35 * depth).dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (emoji.isNullOrBlank()) {
-                Icon(
-                    painter = painterResource(R.drawable.flomo_ic_symbol_tag),
-                    contentDescription = null,
+                // flomo 的标签默认前缀是粗体 '#', 不是标签形状的图标。
+                Box(
                     modifier = Modifier.size(16.dp),
-                    tint = if (selected) DrawerTagSelected else DrawerTagColor
-                )
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "#",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 16.sp,
+                        color = if (selected) DrawerTagSelected else DrawerTagColor,
+                        maxLines = 1
+                    )
+                }
             } else {
                 Box(
                     modifier = Modifier.size(16.dp),

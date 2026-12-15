@@ -477,4 +477,8 @@
     <string name="widget_voice_shortcut">语音速记</string>
     <string name="widget_insight_shortcut">AI 洞察</string>
     <string name="quick_tile_label">记一笔</string>
+    <string name="drawer_help_center">帮助中心</string>
+    <string name="help_center_desc">· 点右下角的圆形按钮可以快速新建笔记\n· 长按底部输入框可直接录音\n· 在侧边栏给标签设置 emoji 后，标签行会显示对应图标\n· 删除的 memo 会在回收站保留 30 天\n· 更多问题与源码见项目主页</string>
+    <string name="help_center_open_docs">打开项目主页</string>
+    <string name="settings_section_more">更多功能</string>
 </resources>
