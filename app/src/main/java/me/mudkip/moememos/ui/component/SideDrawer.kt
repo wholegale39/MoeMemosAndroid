@@ -651,7 +651,7 @@ private fun DrawerIconButton(@DrawableRes iconRes: Int, contentDescription: Stri
             painter = painterResource(iconRes),
             contentDescription = contentDescription,
             modifier = Modifier.size(20.dp),
-            tint = DrawerName
+            tint = DrawerHint
         )
     }
 }
