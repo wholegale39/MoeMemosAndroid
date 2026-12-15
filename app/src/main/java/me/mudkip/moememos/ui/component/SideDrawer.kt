@@ -1,8 +1,5 @@
 package me.mudkip.moememos.ui.component
 
-import android.appwidget.AppWidgetManager
-import android.content.ComponentName
-import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,7 +68,6 @@ import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.page.common.RouteName
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
-import me.mudkip.moememos.widget.MoeMemosGlanceWidgetReceiver
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
@@ -184,18 +181,6 @@ fun SideDrawer(
         navigate(RouteName.DAILY_REVIEW)
     }
 
-    fun pinWidget() {
-        val manager = AppWidgetManager.getInstance(context)
-        val receiver = ComponentName(context, MoeMemosGlanceWidgetReceiver::class.java)
-        if (!manager.isRequestPinAppWidgetSupported) {
-            Toast.makeText(context, R.string.drawer_add_widget_done.string, Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (manager.requestPinAppWidget(receiver, null, null)) {
-            widgetBannerVisible = false
-        }
-    }
-
     // 标签分组的数据在 LazyColumn 外面算好：LazyListScope 不是 @Composable 作用域，
     // remember/状态读取都不能放进去。
     val allTags = memosViewModel.tags.toList()
@@ -204,8 +189,14 @@ fun SideDrawer(
         allTags.sortedWith(compareBy<String> { order[it] ?: Int.MAX_VALUE }.thenBy { it })
     }
     val pinnedSet = remember(currentSettings.pinnedTags) { currentSettings.pinnedTags.toSet() }
-    val pinnedTags = orderedTags.filter { it in pinnedSet }
-    val restTags = orderedTags.filter { it !in pinnedSet }
+
+    // 「全部标签」是一棵按 `父/子` 展开的树（flomo 里 flomo ▾ 下面缩进 360极速 / 地址栏）。
+    val tagTree = buildDrawerTagTree(orderedTags)
+    val pinnedRoots = tagTree.flatMap { collectPinnedDrawerTags(it, pinnedSet) }
+    // 展开状态：tag -> 是否展开子标签。没有子标签的不记。
+    val expandedTags = remember { mutableStateMapOf<String, Boolean>() }
+    val pinnedRows = flattenDrawerTags(pinnedRoots, expandedTags)
+    val allRows = flattenDrawerTags(tagTree, expandedTags)
 
     fun setPinned(tag: String, pinned: Boolean) {
         updateCurrentUserSettings { s ->
@@ -223,7 +214,8 @@ fun SideDrawer(
     LazyColumn(modifier = Modifier.fillMaxHeight().padding(horizontal = 22.dp)) {
         item {
             DrawerHeader(
-                name = currentUser?.name.orEmpty().ifBlank { R.string.moe_memos.string },
+                // 侧边栏按需求固定显示自家的名字，不再挂 flomo 的「⚡升级 PRO」徽章
+                name = "memos",
                 onNameClick = { navigateRoot(RouteName.ACCOUNT) },
                 onBellClick = { navigateRoot(RouteName.SETTINGS) },
                 onSettingClick = { navigateRoot(RouteName.SETTINGS) },
@@ -364,7 +356,7 @@ fun SideDrawer(
         if (widgetBannerVisible) {
             item {
                 WidgetBanner(
-                    onClick = { pinWidget() },
+                    onClick = { navigateRoot(RouteName.WIDGET_GALLERY) },
                     onDismiss = { widgetBannerVisible = false },
                 )
             }
@@ -372,7 +364,8 @@ fun SideDrawer(
 
         // 标签：flomo 分成「置顶标签」和「全部标签」两组，两个标题都能点折叠；
         // 「全部标签」右侧还有一枚排序。标题用 color/gold #DCD1BA、12sp 粗体。
-        if (restTags.isNotEmpty() || pinnedTags.isNotEmpty()) {
+        // 标签本身按 `父/子` 成树：带子标签的行才有展开箭头，展开后在下面缩进显示。
+        if (orderedTags.isNotEmpty()) {
             item {
                 DrawerGroupHeader(
                     label = R.string.tag_group_pinned.string,
@@ -382,7 +375,7 @@ fun SideDrawer(
                 )
             }
             if (pinnedExpanded) {
-                if (pinnedTags.isEmpty()) {
+                if (pinnedRows.isEmpty()) {
                     item {
                         Text(
                             text = R.string.tag_group_pinned_empty.string,
@@ -392,7 +385,8 @@ fun SideDrawer(
                         )
                     }
                 } else {
-                    pinnedTags.forEach { tag ->
+                    pinnedRows.forEach { row ->
+                        val tag = row.node.tag
                         item(key = "pinned-tag-$tag") {
                             TagDrawerItem(
                                 tag = tag,
@@ -401,6 +395,12 @@ fun SideDrawer(
                                 drawerState = drawerState,
                                 emoji = currentSettings.tagEmojis[tag],
                                 pinned = true,
+                                depth = row.depth,
+                                hasChildren = row.node.children.isNotEmpty(),
+                                expanded = row.expanded,
+                                onToggleExpand = {
+                                    expandedTags[tag] = !(expandedTags[tag] ?: false)
+                                },
                                 onTogglePin = { setPinned(tag, false) },
                                 onRename = { tagToEdit = tag },
                                 onMove = { tagToMove = tag },
@@ -420,7 +420,8 @@ fun SideDrawer(
                 )
             }
             if (allExpanded) {
-                restTags.forEach { tag ->
+                allRows.forEach { row ->
+                    val tag = row.node.tag
                     item(key = "tag-$tag") {
                         TagDrawerItem(
                             tag = tag,
@@ -429,6 +430,12 @@ fun SideDrawer(
                             drawerState = drawerState,
                             emoji = currentSettings.tagEmojis[tag],
                             pinned = false,
+                            depth = row.depth,
+                            hasChildren = row.node.children.isNotEmpty(),
+                            expanded = row.expanded,
+                            onToggleExpand = {
+                                expandedTags[tag] = !(expandedTags[tag] ?: false)
+                            },
                             onTogglePin = { setPinned(tag, true) },
                             onRename = { tagToEdit = tag },
                             onMove = { tagToMove = tag },
@@ -606,8 +613,6 @@ private fun DrawerHeader(
                 // 名字过长时先压缩名字，别把徽章和右侧图标挤出屏幕
                 modifier = Modifier.weight(1f, fill = false)
             )
-            Spacer(modifier = Modifier.width(6.dp))
-            UpgradeProBadge()
         }
         DrawerIconButton(R.drawable.flomo_ic_bell, R.string.drawer_review_reminder.string, onBellClick)
         Spacer(modifier = Modifier.width(2.dp))
@@ -951,32 +956,6 @@ private fun DrawerGroupHeader(
     }
 }
 
-/**
- * 「⚡升级 PRO」。flomo 对非会员显示这枚胶囊（`aiAgentTrialBadgeBackground` = #FAE7CC 底，
- * `color/brown60` = #9C6E35 字）；会员才换成灰色的 `common_pro_normal` 矢量图。
- * 本站没有会员体系，按非会员态还原：纯装饰，点击落到整行的账号页，不留死区。
- */
-@Composable
-private fun UpgradeProBadge() {
-    Row(
-        modifier = Modifier
-            .height(18.dp)
-            .clip(RoundedCornerShape(4.dp))
-            .background(Color(0xFFFAE7CC))
-            .padding(horizontal = 5.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(text = "⚡", fontSize = 10.sp, color = Color(0xFFE8A33D))
-        Spacer(modifier = Modifier.width(2.dp))
-        Text(
-            text = R.string.upgrade_pro.string,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Color(0xFF9C6E35)
-        )
-    }
-}
-
 /** `color/gold` = #DCD1BA，抽屉里的分组标题用它（不是灰色）。 */
 private val DrawerGroupGold = Color(0xFFDCD1BA)
 
@@ -1173,4 +1152,53 @@ private fun SortArrow(enabled: Boolean, up: Boolean = true, onClick: () -> Unit)
             tint = if (enabled) Color(0xFF323232) else Color(0xFFE0E0E0)
         )
     }
+}
+
+/** 标签树节点：memos 的多级标签就是正文里的 `#父/子`。 */
+private data class DrawerTagNode(val tag: String, val children: List<DrawerTagNode>)
+
+private data class VisibleTagRow(
+    val node: DrawerTagNode,
+    val depth: Int,
+    val expanded: Boolean,
+)
+
+private fun buildDrawerTagTree(ordered: List<String>): List<DrawerTagNode> {
+    val byParent = ordered.groupBy { tag ->
+        val slash = tag.lastIndexOf('/')
+        if (slash < 0) "" else tag.substring(0, slash)
+    }
+    fun build(parent: String): List<DrawerTagNode> = byParent[parent].orEmpty().map { tag ->
+        DrawerTagNode(tag, build(tag))
+    }
+    return build("")
+}
+
+/** 置顶的标签作为「置顶标签」组的根；父级没置顶的嵌套标签也单独提上来当根。 */
+private fun collectPinnedDrawerTags(
+    node: DrawerTagNode,
+    pinned: Set<String>,
+    out: MutableList<DrawerTagNode> = mutableListOf(),
+): List<DrawerTagNode> {
+    if (node.tag in pinned) {
+        out.add(node)
+    } else {
+        node.children.forEach { collectPinnedDrawerTags(it, pinned, out) }
+    }
+    return out
+}
+
+private fun flattenDrawerTags(
+    nodes: List<DrawerTagNode>,
+    expanded: Map<String, Boolean>,
+    depth: Int = 0,
+    out: MutableList<VisibleTagRow> = mutableListOf(),
+): List<VisibleTagRow> {
+    nodes.forEach { node ->
+        val hasChildren = node.children.isNotEmpty()
+        val isExpanded = hasChildren && expanded[node.tag] == true
+        out.add(VisibleTagRow(node, depth, isExpanded))
+        if (isExpanded) flattenDrawerTags(node.children, expanded, depth + 1, out)
+    }
+    return out
 }

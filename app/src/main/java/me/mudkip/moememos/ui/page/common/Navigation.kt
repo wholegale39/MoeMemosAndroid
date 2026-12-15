@@ -46,6 +46,7 @@ import me.mudkip.moememos.ui.page.memos.RandomWalkPage
 import me.mudkip.moememos.ui.page.memos.TrashPage
 import me.mudkip.moememos.ui.page.resource.ResourceListPage
 import me.mudkip.moememos.ui.page.settings.SettingsPage
+import me.mudkip.moememos.ui.page.widget.WidgetGalleryPage
 import me.mudkip.moememos.ui.theme.MoeMemosTheme
 import me.mudkip.moememos.viewmodel.LocalUserState
 
@@ -141,6 +142,10 @@ fun Navigation() {
                     StatsPage(navController = navController)
                 }
 
+                composable(RouteName.WIDGET_GALLERY) {
+                    WidgetGalleryPage(navController = navController)
+                }
+
                 composable(RouteName.ARCHIVE_BROWSE) {
                     ArchiveBrowsePage(navController = navController)
                 }
@@ -206,6 +211,9 @@ fun Navigation() {
             }
             MainActivity.ACTION_NEW_MEMO -> {
                 navController.navigate(RouteName.INPUT)
+            }
+            MainActivity.ACTION_NEW_VOICE -> {
+                navController.navigate(RouteName.INPUT_VOICE)
             }
             MainActivity.ACTION_EDIT_MEMO -> {
                 val memoId = intent.getStringExtra(MainActivity.EXTRA_MEMO_ID)

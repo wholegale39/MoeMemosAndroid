@@ -274,6 +274,22 @@ fun MemosHomePage(
                 onPickImages = { pickPhotos.launch(Unit) },
                 onPickVideos = { pickVideos.launch(Unit) },
                 onPickFile = { pickFile.launch(arrayOf("*/*")) },
+                // 悬浮格式条上的相机：直接起系统相机，拍完进附件条
+                onTakePhoto = {
+                    runCatching {
+                        val uri = MoeMemosFileProvider.getImageUri(context)
+                        cameraUri = uri
+                        takePhoto.launch(uri)
+                    }.onFailure {
+                        syncAlert = HomeSyncAlert.Failed(it.localizedMessage.orEmpty())
+                    }
+                },
+                // 「…」里的完整编辑器：memos 整屏编辑页（可见性 / 待办 / AI 润色都在那边）
+                onOpenFullEditor = {
+                    showComposer = false
+                    pendingResources.clear()
+                    rootNavController.navigate(RouteName.INPUT)
+                },
                 onSend = {
                     val content = composerText.text.trim()
                     val hasAttachments = pendingResources.isNotEmpty()

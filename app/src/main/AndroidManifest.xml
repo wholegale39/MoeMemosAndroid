@@ -116,6 +116,45 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/memory_glance_widget_info" />
         </receiver>
+
+        <!-- 快速记录小组件 · What's on your mind -->
+        <receiver
+            android:name=".widget.QuickCaptureMindWidgetReceiver"
+            android:label="@string/widget_quick_1_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_capture_1_info" />
+        </receiver>
+
+        <!-- 快速记录小组件 · memos 绿字 -->
+        <receiver
+            android:name=".widget.QuickCaptureBrandWidgetReceiver"
+            android:label="@string/widget_quick_2_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_capture_2_info" />
+        </receiver>
+
+        <!-- 快速记录小组件 · 写点什么 -->
+        <receiver
+            android:name=".widget.QuickCaptureWriteWidgetReceiver"
+            android:label="@string/widget_quick_3_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/quick_capture_3_info" />
+        </receiver>
     </application>
 
 </manifest>

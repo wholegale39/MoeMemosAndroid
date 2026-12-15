@@ -21,25 +21,38 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.FormatQuote
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -50,16 +63,22 @@ import me.mudkip.moememos.data.local.entity.ResourceEntity
 import me.mudkip.moememos.ext.string
 
 /**
- * 发笔记弹层（flomo 的 `activity_input` + `InputCardView`）。
+ * 发笔记弹层（flomo 的 `activity_input` + `InputCardView`），按截图还原：
  *
- * 结构对照实测：背景压一层 60% 白（`floating_composer_content_scrim = #99FFFFFF`）、
- * 卡片 18dp 圆角（`inputCardCornerRadius`）、0.5dp `#1A000000` 描边、
- * 一条拖拽把手 → 输入区 → 底部工具条。
+ * ```
+ *            ── 把手 ──
+ *  现在的想法是…                          ← 17sp 占位 #BDBDBD、绿色光标 #30CF79
+ *   ╭───────────────────────────────────╮
+ *   │  B   U  │  @   📷  │  ↺   ↻       │  ← 悬浮格式条：46dp 高白胶囊、23dp 圆角、1dp #EFEFEF 描边
+ *   ╰───────────────────────────────────╯
+ *   #   🖼  │  B  ≡  │  ⋯      🎤  ➤      ← 底部工具条
+ * ```
  *
- * 工具条只放 flomo 真正有的四个入口 —— 标签、图片、视频、附件，
- * 右侧麦克风 + 发送。上一版抄进「加粗 / 列表 / 更多」，但 flomo 的资源里
- * 根本没有 bold / list 这类图标（整包 298 枚自定义图标里没有一枚是格式图标），
- * 它的输入层只做「纯文本 + 媒体 + 标签」。格式化的那套在老的整屏编辑页（Aztec 工具条）。
+ * 和上一版（只有 `# 图片 视频 附件`）相比，这版把 flomo 真实存在的两排都补齐了：
+ * 输入框下方那排悬浮的「加粗 / 下划线 / @ / 相机 / 撤销 / 重做」，
+ * 以及 `…`（待办、引用、分割线、完整编辑器）。视频 / 附件 / 文件收进 `…` 菜单。
+ *
+ * 所有格式操作都在 Markdown 上落字：B 包 `**…**`、列表加 `- `、下划线包 `<u>…</u>`。
  */
 @Composable
 fun FlomoComposerSheet(
@@ -73,10 +92,37 @@ fun FlomoComposerSheet(
     onPickImages: () -> Unit = {},
     onPickVideos: () -> Unit = {},
     onPickFile: () -> Unit = {},
+    onTakePhoto: () -> Unit = {},
     onMic: () -> Unit = {},
+    onOpenFullEditor: () -> Unit = {},
 ) {
     val focusRequester = remember { FocusRequester() }
     val text = value.text
+
+    // 撤销 / 重做：自己的一个小历史栈，绑定到这份草稿
+    val undoStack = remember { mutableStateListOf<TextFieldValue>() }
+    val redoStack = remember { mutableStateListOf<TextFieldValue>() }
+
+    fun commit(next: TextFieldValue) {
+        if (next.text != value.text) {
+            undoStack.add(value)
+            if (undoStack.size > 60) undoStack.removeAt(0)
+            redoStack.clear()
+        }
+        onValueChange(next)
+    }
+
+    fun undo() {
+        val previous = undoStack.removeLastOrNull() ?: return
+        redoStack.add(value)
+        onValueChange(previous)
+    }
+
+    fun redo() {
+        val next = redoStack.removeLastOrNull() ?: return
+        undoStack.add(value)
+        onValueChange(next)
+    }
 
     Column(
         modifier = modifier
@@ -88,7 +134,7 @@ fun FlomoComposerSheet(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 4.dp),
+                .padding(top = 10.dp, bottom = 6.dp),
             contentAlignment = Alignment.Center
         ) {
             Box(
@@ -96,117 +142,389 @@ fun FlomoComposerSheet(
                     .width(36.dp)
                     .height(4.dp)
                     .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0xFFE0E0E0))
+                    .background(Color(0xFFD9D9D9))
             )
         }
 
-        Column(
+        // 输入区
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(Color.White)
-                // bg_input_card_stroke：0.5dp #1A000000，白卡压在白色弹层上要靠它分界
-                .border(0.5.dp, Color(0x1A000000), RoundedCornerShape(18.dp))
-                .padding(bottom = 8.dp)
+                .heightIn(min = 92.dp)
+                .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 4.dp)
         ) {
-            // 输入区
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 120.dp)
-                    .padding(start = 20.dp, end = 20.dp, top = 14.dp)
-            ) {
-                if (text.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.composer_placeholder),
-                        fontSize = 16.sp,
-                        color = Color(0xFFBDBDBD)
-                    )
-                }
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    textStyle = LocalTextStyle.current.copy(
-                        fontSize = 16.sp,
-                        lineHeight = 26.sp,
-                        color = MaterialTheme.colorScheme.onSurface
-                    ),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 100.dp)
-                        .focusRequester(focusRequester)
+            if (text.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.composer_placeholder),
+                    fontSize = 17.sp,
+                    lineHeight = 26.sp,
+                    color = Color(0xFFBDBDBD)
                 )
             }
-
-            if (attachments.isNotEmpty()) {
-                AttachmentStrip(
-                    attachments = attachments,
-                    onRemove = onRemoveAttachment
-                )
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            // 工具条 + 麦克风/发送
-            Row(
+            BasicTextField(
+                value = value,
+                onValueChange = ::commit,
+                textStyle = LocalTextStyle.current.copy(
+                    fontSize = 17.sp,
+                    lineHeight = 26.sp,
+                    color = MaterialTheme.colorScheme.onSurface
+                ),
+                cursorBrush = SolidColor(ComposerGreen),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ComposerTool(R.drawable.flomo_ic_symbol_tag, R.string.tag.string) {
-                    onValueChange(value.let { insertAtCursor(it, "#") })
-                }
-                ComposerTool(R.drawable.flomo_ic_photos_24, R.string.add_image.string, onPickImages)
-                ComposerTool(R.drawable.flomo_ic_videos_24, R.string.add_video.string, onPickVideos)
-                ComposerTool(R.drawable.flomo_ic_symbol_file, R.string.attachment.string, onPickFile)
+                    .heightIn(min = 84.dp)
+                    .focusRequester(focusRequester)
+            )
+        }
 
-                Spacer(modifier = Modifier.weight(1f))
+        if (attachments.isNotEmpty()) {
+            AttachmentStrip(
+                attachments = attachments,
+                onRemove = onRemoveAttachment
+            )
+        }
 
-                // 麦克风：本机录音（flomo 的语音卡片，不是 Google 识别对话框）
-                Box(
+        // 悬浮格式条：白胶囊 + 轻描边 + 轻阴影
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(top = 10.dp)
+                .shadow(
+                    elevation = 8.dp,
+                    shape = RoundedCornerShape(23.dp),
+                    clip = false,
+                    ambientColor = Color(0x14000000),
+                    spotColor = Color(0x14000000)
+                )
+                .clip(RoundedCornerShape(23.dp))
+                .background(Color.White)
+                .border(1.dp, Color(0xFFEFEFEF), RoundedCornerShape(23.dp))
+                .height(46.dp)
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            // B：包 **…**
+            FormatBarButton(onClick = { commit(value.wrap("**", "**")) }) {
+                Text(
+                    text = "B",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color(0xFF323232)
+                )
+            }
+            // U：包 <u>…</u>
+            FormatBarButton(onClick = { commit(value.wrap("<u>", "</u>")) }) {
+                Text(
+                    text = "U",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF323232),
+                    textDecoration = TextDecoration.Underline
+                )
+            }
+            FormatDivider()
+            // @
+            FormatBarButton(onClick = { commit(value.insertAtCursor("@")) }) {
+                Text(
+                    text = "@",
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFF323232)
+                )
+            }
+            // 相机
+            FormatBarButton(onClick = onTakePhoto) {
+                Icon(
+                    painter = painterResource(R.drawable.flomo_ic_camera_24),
+                    contentDescription = stringResource(R.string.take_photo),
+                    modifier = Modifier.size(20.dp),
+                    tint = Color(0xFF323232)
+                )
+            }
+            FormatDivider()
+            // 撤销
+            FormatBarButton(onClick = ::undo, enabled = undoStack.isNotEmpty()) {
+                Icon(
+                    painter = painterResource(R.drawable.flomo_icon_undo),
+                    contentDescription = stringResource(R.string.composer_undo),
+                    modifier = Modifier.size(20.dp),
+                    tint = if (undoStack.isNotEmpty()) Color(0xFF323232) else Color(0xFFD0D0D0)
+                )
+            }
+            // 重做（同一枚图标水平翻转）
+            FormatBarButton(onClick = ::redo, enabled = redoStack.isNotEmpty()) {
+                Icon(
+                    painter = painterResource(R.drawable.flomo_icon_undo),
+                    contentDescription = stringResource(R.string.composer_redo),
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFF4F4F4))
-                        .clickable(onClick = onMic),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.flomo_ic_home_input_mic),
-                        contentDescription = stringResource(R.string.voice_input),
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-                Spacer(modifier = Modifier.width(10.dp))
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (canSend) MaterialTheme.colorScheme.primary else Color(0xFFEDEDED)
-                        )
-                        .clickable(enabled = canSend, onClick = onSend),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.flomo_ic_composer_send),
-                        contentDescription = stringResource(R.string.confirm),
-                        modifier = Modifier.size(18.dp),
-                        tint = if (canSend) Color.White else Color(0xFFBDBDBD)
-                    )
-                }
+                        .size(20.dp)
+                        .graphicsLayer { scaleX = -1f },
+                    tint = if (redoStack.isNotEmpty()) Color(0xFF323232) else Color(0xFFD0D0D0)
+                )
             }
         }
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        // 底部工具条
+        ComposerBottomBar(
+            value = value,
+            commit = ::commit,
+            canSend = canSend,
+            onPickImages = onPickImages,
+            onPickVideos = onPickVideos,
+            onPickFile = onPickFile,
+            onMic = onMic,
+            onSend = onSend,
+            onOpenFullEditor = onOpenFullEditor,
+        )
     }
 
     LaunchedEffect(Unit) {
         delay(200)
         focusRequester.requestFocus()
     }
+}
+
+/** 写在 FlomoComposerSheet 里不方便闭包捕获太多东西，这里单独一块。 */
+@Composable
+private fun ComposerBottomBar(
+    value: TextFieldValue,
+    commit: (TextFieldValue) -> Unit,
+    canSend: Boolean,
+    onPickImages: () -> Unit,
+    onPickVideos: () -> Unit,
+    onPickFile: () -> Unit,
+    onMic: () -> Unit,
+    onSend: () -> Unit,
+    onOpenFullEditor: () -> Unit,
+) {
+    var moreExpanded by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(54.dp)
+            .padding(start = 8.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // #
+        ComposerTool(
+            contentDescription = stringResource(R.string.tag),
+            onClick = { commit(value.insertAtCursor("#")) }
+        ) {
+            Text(
+                text = "#",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF323232)
+            )
+        }
+
+        // 图片
+        ComposerTool(
+            contentDescription = stringResource(R.string.add_image),
+            onClick = onPickImages
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.flomo_ic_composer_image),
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = Color(0xFF323232)
+            )
+        }
+
+        ToolbarDivider()
+
+        // B
+        ComposerTool(
+            contentDescription = stringResource(R.string.composer_bold),
+            onClick = { commit(value.wrap("**", "**")) }
+        ) {
+            Text(
+                text = "B",
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Black,
+                color = Color(0xFF323232)
+            )
+        }
+
+        // 无序列表
+        ComposerTool(
+            contentDescription = stringResource(R.string.composer_list),
+            onClick = { commit(value.toggleLinePrefix("- ")) }
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.flomo_ic_composer_list),
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = Color(0xFF323232)
+            )
+        }
+
+        ToolbarDivider()
+
+        // … ：待办 / 引用 / 分割线 / 视频 / 附件 / 完整编辑器
+        Box {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFF3F3F3))
+                    .clickable { moreExpanded = true },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.flomo_ic_ellipsis_16),
+                    contentDescription = stringResource(R.string.composer_more_tools),
+                    modifier = Modifier.size(16.dp),
+                    tint = Color(0xFF323232)
+                )
+            }
+            DropdownMenu(
+                expanded = moreExpanded,
+                onDismissRequest = { moreExpanded = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.composer_todo)) },
+                    leadingIcon = { Icon(Icons.Outlined.CheckBox, contentDescription = null) },
+                    onClick = {
+                        moreExpanded = false
+                        commit(value.toggleLinePrefix("- [ ] "))
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.composer_quote)) },
+                    leadingIcon = { Icon(Icons.Outlined.FormatQuote, contentDescription = null) },
+                    onClick = {
+                        moreExpanded = false
+                        commit(value.toggleLinePrefix("> "))
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.composer_divider)) },
+                    onClick = {
+                        moreExpanded = false
+                        commit(value.insertAtCursor("\n---\n"))
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.add_video)) },
+                    onClick = {
+                        moreExpanded = false
+                        onPickVideos()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.attachment)) },
+                    onClick = {
+                        moreExpanded = false
+                        onPickFile()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.composer_full_editor)) },
+                    onClick = {
+                        moreExpanded = false
+                        onOpenFullEditor()
+                    }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        // 麦克风：本机录音
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+                .border(1.dp, Color(0xFFF0F0F0), CircleShape)
+                .clickable(onClick = onMic),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.flomo_ic_home_input_mic),
+                contentDescription = stringResource(R.string.voice_input),
+                modifier = Modifier.size(19.dp),
+                tint = ComposerGreen
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
+
+        // 发送
+        Box(
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape)
+                .background(if (canSend) ComposerGreen else Color(0xFFEDEDED))
+                .clickable(enabled = canSend, onClick = onSend),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.flomo_ic_composer_send),
+                contentDescription = stringResource(R.string.confirm),
+                modifier = Modifier.size(20.dp),
+                tint = if (canSend) Color.White else Color(0xFFD8D8D8)
+            )
+        }
+    }
+}
+
+private val ComposerGreen = Color(0xFF30CF79)
+
+/** 底部工具条上一枚图标按钮（42dp 热区）。 */
+@Composable
+private fun ComposerTool(
+    contentDescription: String,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+@Composable
+private fun FormatBarButton(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(width = 48.dp, height = 40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { content() }
+}
+
+@Composable
+private fun FormatDivider() {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(20.dp)
+            .background(Color(0xFFE8E8E8))
+    )
+}
+
+@Composable
+private fun ToolbarDivider() {
+    Box(
+        modifier = Modifier
+            .padding(horizontal = 2.dp)
+            .width(1.dp)
+            .height(22.dp)
+            .background(Color(0xFFEDEDED))
+    )
 }
 
 /** 已加上的图片 / 视频 / 附件：56dp 缩略图，右上角一颗删除。 */
@@ -269,31 +587,33 @@ private fun AttachmentStrip(
     }
 }
 
-@Composable
-private fun ComposerTool(
-    iconRes: Int,
-    label: String,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(iconRes),
-            contentDescription = label,
-            modifier = Modifier.size(20.dp),
-            tint = Color(0xFF323232)
-        )
-    }
+private fun TextFieldValue.insertAtCursor(insert: String): TextFieldValue {
+    val start = selection.min.coerceIn(0, text.length)
+    val end = selection.max.coerceIn(0, text.length)
+    val newText = text.replaceRange(start, end, insert)
+    return TextFieldValue(newText, TextRange(start + insert.length))
 }
 
-private fun insertAtCursor(value: TextFieldValue, insert: String): TextFieldValue {
-    val start = value.selection.start.coerceIn(0, value.text.length)
-    val end = value.selection.end.coerceIn(0, value.text.length)
-    val newText = value.text.replaceRange(start, end, insert)
-    return TextFieldValue(newText, TextRange(start + insert.length))
+/** 用 [prefix] + 选中内容 + [suffix] 包住选区；没选中就留个空壳并把光标放中间。 */
+private fun TextFieldValue.wrap(prefix: String, suffix: String): TextFieldValue {
+    val start = selection.min.coerceIn(0, text.length)
+    val end = selection.max.coerceIn(0, text.length)
+    val selected = text.substring(start, end)
+    val newText = text.replaceRange(start, end, prefix + selected + suffix)
+    val cursor = if (selected.isEmpty()) start + prefix.length
+    else start + prefix.length + selected.length + suffix.length
+    return TextFieldValue(newText, TextRange(cursor))
+}
+
+/** 在当前行首加 / 去掉一个行前缀（列表、待办、引用）。 */
+private fun TextFieldValue.toggleLinePrefix(prefix: String): TextFieldValue {
+    val cursor = selection.min.coerceIn(0, text.length)
+    val lineStart = if (cursor == 0) 0 else text.lastIndexOf('\n', cursor - 1) + 1
+    return if (text.startsWith(prefix, lineStart)) {
+        val newText = text.removeRange(lineStart, lineStart + prefix.length)
+        TextFieldValue(newText, TextRange((cursor - prefix.length).coerceAtLeast(lineStart)))
+    } else {
+        val newText = text.substring(0, lineStart) + prefix + text.substring(lineStart)
+        TextFieldValue(newText, TextRange(cursor + prefix.length))
+    }
 }

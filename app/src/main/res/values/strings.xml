@@ -423,4 +423,30 @@
     <string name="voice_record_retry">重新录制</string>
     <string name="voice_upload_failed">语音保存失败：%1$s</string>
     <string name="voice_note_text">🎙 语音</string>
+
+    <!-- 发笔记弹层：悬浮格式条 + 底部工具条 -->
+    <string name="composer_list">列表</string>
+    <string name="composer_undo">撤销</string>
+    <string name="composer_redo">重做</string>
+    <string name="composer_todo">待办</string>
+    <string name="composer_quote">引用</string>
+    <string name="composer_divider">分割线</string>
+    <string name="composer_full_editor">打开完整编辑器</string>
+
+    <!-- 添加小部件页 -->
+    <string name="widget_gallery_title">添加小部件</string>
+    <string name="widget_quick_create">快速创建</string>
+    <string name="widget_quick_create_sub">一次点击快速记录</string>
+    <string name="widget_add_to_desktop">添加到桌面</string>
+    <string name="widget_quick_1_label">快速记录</string>
+    <string name="widget_quick_2_label">极简记录</string>
+    <string name="widget_quick_3_label">写点什么</string>
+    <string name="widget_preview_whats_on_mind">What\'s on your mind?</string>
+    <string name="widget_preview_write_something">写点什么</string>
+    <string name="widget_preview_memos_count">MEMOS</string>
+    <string name="widget_daily_review_title">每日回顾</string>
+    <string name="widget_daily_review_sub">解锁手机就能看，助力养成回顾习惯</string>
+    <string name="widget_preview_date">2022-12-12</string>
+    <string name="quick_widget_description">一次点击快速记录</string>
+    <string name="widget_preview_quote">#创新 #Inbox 大多数情况下，创新并不是凭空冒出来的，而是把已经看见的东西重新组合。</string>
 </resources>

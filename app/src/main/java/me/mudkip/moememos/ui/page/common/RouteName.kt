@@ -23,4 +23,5 @@ object RouteName {
     const val AI_INSIGHT = "ai-insight"
     const val RANDOM_WALK = "random-walk"
     const val TRASH = "trash"
+    const val WIDGET_GALLERY = "widget-gallery"
 }

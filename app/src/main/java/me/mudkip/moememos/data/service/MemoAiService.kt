@@ -59,6 +59,30 @@ class MemoAiService(private val llm: LlmService = LlmService()) {
         return llm.transform(settings, RANGE_INSIGHT_SYSTEM, input)
     }
 
+    /**
+     * flomo 的「AI 洞察」视角卡：同一个时间窗口的一批笔记，换一个视角问它一遍。
+     * [focus] 是数据层的一句视角说明（例如「找出笔记里反复出现的主题与情绪」），
+     * 模型会严格按这段话去读这批笔记。返回格式和 [insightForRange] 一样：首行短标题 + 空行 + 正文。
+     */
+    suspend fun insightForPerspective(
+        settings: AiSettings,
+        memos: List<MemoRepresentable>,
+        perspective: String,
+        focus: String,
+    ): String {
+        if (memos.isEmpty()) throw IllegalArgumentException("No memos in range")
+        val input = buildString {
+            appendLine("视角：$perspective")
+            appendLine("笔记数量：${memos.size}")
+            appendLine()
+            memos.take(MAX_RANGE_MEMOS).forEachIndexed { index, memo ->
+                appendLine("${index + 1} | ${dateOf(memo.date)} | ${preview(memo.content)}")
+            }
+        }
+        val system = PERSPECTIVE_INSIGHT_SYSTEM.replace("{focus}", focus.trim())
+        return llm.transform(settings, system, input)
+    }
+
     suspend fun related(
         settings: AiSettings,
         memo: MemoRepresentable,
@@ -190,6 +214,17 @@ class MemoAiService(private val llm: LlmService = LlmService()) {
             - 第一行只写一个 8 字以内的短标题，不要加「标题：」之类的字样。
             - 空一行，然后写正文，不超过 200 字，分 2~3 个自然段，不要用列表符号。
             - 不要复述原文，不要编造笔记里没有的事实，不要用「您」。
+        """.trimIndent()
+
+        private val PERSPECTIVE_INSIGHT_SYSTEM = """
+            你是一位安静、敏锐的笔记观察者。用户会给你一段时间内他自己写的一批笔记，
+            每行是「序号 | 日期 | 内容摘要」。
+            这次的视角要求是：{focus}
+            请用与笔记相同的语言，严格按这个视角写一段洞察。要求：
+            - 第一行只写一个 8 字以内的短标题，不要加「标题：」之类的字样。
+            - 空一行，然后写正文，不超过 200 字，分 2~3 个自然段，不要用列表符号。
+            - 不要复述原文，不要编造笔记里没有的事实，不要用「您」。
+            - 如果笔记不足以支撑这个视角，就诚实说明目前还没看到什么，并给一句温和的提醒。
         """.trimIndent()
 
         private val RELATED_SYSTEM = """
