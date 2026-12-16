@@ -1,27 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- flomo 侧边栏右上角通知铃铛：拱顶 + 垂直侧壁 + 通栏平底 + 底线上挂半圆铃舌，浅灰 #9D9D9D（实际由 Icon tint 着色） -->
+<!-- flomo 5.7.0 反编译资源 drawable/icon_alarm (res/yf.png, 66x66) 的精确矢量复刻：
+     拱顶半径 6.909、直壁半宽 6.909、通栏平底半长 9.818、底部半圆铃舌半径 2.909、描边 2.18 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:pathData="M4.95,18.875V9.08A7.05,7.05 0 0 1 19.05,9.08V18.875"
+        android:pathData="M5.091,18.727V8.909A6.909,6.909 0 0 1 18.909,8.909V18.727"
         android:strokeColor="#FF9D9D9D"
-        android:strokeWidth="2"
+        android:strokeWidth="2.18"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:fillColor="#00000000" />
     <path
-        android:pathData="M2.03,18.875L21.97,18.875"
+        android:pathData="M2.182,18.727L21.818,18.727"
         android:strokeColor="#FF9D9D9D"
-        android:strokeWidth="2"
+        android:strokeWidth="2.18"
         android:strokeLineCap="round"
         android:fillColor="#00000000" />
     <path
-        android:pathData="M9.25,18.875A2.75,2.75 0 0 0 14.75,18.875"
+        android:pathData="M9.091,18.727A2.909,2.909 0 0 0 14.909,18.727"
         android:strokeColor="#FF9D9D9D"
-        android:strokeWidth="2"
+        android:strokeWidth="2.18"
         android:strokeLineCap="round"
         android:fillColor="#00000000" />
 </vector>
