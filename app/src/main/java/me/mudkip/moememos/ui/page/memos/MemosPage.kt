@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.navigation.compose.rememberNavController
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
 import kotlinx.coroutines.launch
@@ -24,6 +25,9 @@ fun MemosPage() {
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val memosNavController = rememberNavController()
+    // flomo 5.7.0 真机抽屉实测宽 1096px @3.5x = 313.1dp = 屏宽 377dp 的 83%。
+    // 布局里虽然写 320dp，实际按屏宽 83% 收窄留出右侧遮罩。
+    val drawerWidth = (LocalConfiguration.current.screenWidthDp * 0.83f).dp
 
     BackHandler(enabled = drawerState.isOpen) {
         scope.launch {
@@ -37,7 +41,7 @@ fun MemosPage() {
                 // flomo 的抽屉是固定 320dp（view_main_drawer 的 layout_width），
                 // M3 默认 360dp 会比原版宽一圈。
                 PermanentDrawerSheet(
-                    modifier = Modifier.width(FlomoDrawerWidth),
+                    modifier = Modifier.width(drawerWidth),
                     // color/bg_drawer = #FAFAFA，比页面底 #F5F5F5 略亮一档
                     drawerContainerColor = DrawerBackground,
                 ) {
@@ -56,7 +60,7 @@ fun MemosPage() {
             drawerState = drawerState,
             drawerContent = {
                 ModalDrawerSheet(
-                    modifier = Modifier.width(FlomoDrawerWidth),
+                    modifier = Modifier.width(drawerWidth),
                     drawerContainerColor = DrawerBackground,
                 ) {
                     SideDrawer(
@@ -73,9 +77,6 @@ fun MemosPage() {
         }
     }
 }
-
-/** flomo `view_main_drawer.xml`：抽屉宽 320dp。 */
-private val FlomoDrawerWidth = 320.dp
 
 /** `color/bg_drawer` = #FAFAFA。 */
 private val DrawerBackground = androidx.compose.ui.graphics.Color(0xFFFAFAFA)

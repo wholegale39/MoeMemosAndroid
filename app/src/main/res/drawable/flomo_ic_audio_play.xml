@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- flomo 语音条播放键：圆角实心三角，纯黑，无圆形底 -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M7,4.5 L19,12 L7,19.5 Z"
+        android:strokeColor="#000000"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round"
+        android:strokeLineCap="round" />
+</vector>

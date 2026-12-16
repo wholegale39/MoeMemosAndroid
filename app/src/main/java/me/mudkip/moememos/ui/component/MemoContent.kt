@@ -51,6 +51,7 @@ fun MemoContent(
     onTagClick: ((String) -> Unit)? = null,
     onMemoLinkClick: ((target: String) -> Unit)? = null,
     onOpenOriginal: (() -> Unit)? = null,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 16.dp,
 ) {
     val rootNavController = LocalRootNavController.current
     val (text, previewed) = remember(memo.content, previewMode) {
@@ -87,8 +88,9 @@ fun MemoContent(
     }
 
     Column(
-        // flomo 卡片内容边距：左右 16dp、下 14dp（布局 1n/h21.xml 里的 paddingLeft/Right/Top/Bottom）
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+        // flomo 卡片内容边距：真机实测文字墨迹 x=87px（卡左 42px + 12dp 内边距），
+        // 列表卡片传 12dp；详情页等其它场合保留 16dp。
+        modifier = Modifier.padding(start = horizontalPadding, end = horizontalPadding, bottom = 14.dp)
     ) {
         Markdown(
             text,

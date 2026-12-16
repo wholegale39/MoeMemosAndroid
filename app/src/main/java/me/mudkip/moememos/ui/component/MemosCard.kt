@@ -104,11 +104,10 @@ fun MemosCard(
 
     var menuExpanded by remember { mutableStateOf(false) }
 
-    // flomo 首页卡片：横向留 12dp（dimen/homeMemoSpacing），卡片之间 10dp
-    // （dimen/listSpaceCard；第一条是 listSpaceCardFirst = 12dp）。
-    // 这里上下各取一半做 padding，视觉间距就对上了。
+    // flomo 首页卡片：左右各 12dp（真机实测卡片白底 x=42..1277px），
+    // 卡片之间 10dp 由列表的 verticalArrangement 负责（首条卡片顶到列表顶部，无额外留白）。
     val cardModifier = Modifier
-        .padding(horizontal = 12.dp, vertical = 5.dp)
+        .padding(horizontal = 12.dp)
         .fillMaxWidth()
         .combinedClickable(
             onClick = {
@@ -146,18 +145,20 @@ fun MemosCard(
                 null
             }
         ) {
-            Column {
+            Column(modifier = Modifier.padding(top = 8.dp)) {
+                // flomo 真机实测：card_header 高 28dp（98px），左右 12dp，垂直居中日期；
+                // 日期 14sp/17sp（墨迹宽 351px ≈ 100dp），色 #9D9D9D。
                 Row(
                     modifier = Modifier
-                        .padding(start = 16.dp, end = 16.dp, top = 12.dp)
-                        .fillMaxWidth(),
+                        .padding(start = 12.dp, end = 12.dp)
+                        .fillMaxWidth()
+                        .height(28.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // flomo 卡片顶部那行是 12sp 的 color/textSubtle (gray60 #949494)
                     Text(
                         MemoTime.stamp(memo.date),
-                        style = MaterialTheme.typography.bodySmall,
-                        // color/fontHint = #9D9D9D，flomo 卡片顶部那行就是它
+                        fontSize = 14.sp,
+                        lineHeight = 17.sp,
                         color = Color(0xFF9D9D9D)
                     )
                     if (showSyncStatus && memo.needsSync) {
@@ -186,7 +187,7 @@ fun MemosCard(
                     // flomo 卡片没有任何常驻按钮，但「…」是例外。
                     Box(
                         modifier = Modifier
-                            .size(24.dp)
+                            .size(width = 31.dp, height = 28.dp)
                             .clip(RoundedCornerShape(6.dp))
                             .clickable { menuExpanded = true },
                         contentAlignment = Alignment.Center
@@ -207,9 +208,11 @@ fun MemosCard(
                     }
                 }
 
+                Spacer(modifier = Modifier.height(4.dp))
                 MemoContent(
                     memo,
                     previewMode = previewMode,
+                    horizontalPadding = 12.dp,
                     checkboxChange = { checked, startOffset, endOffset ->
                         scope.launch {
                             var text = memo.content.substring(startOffset, endOffset)

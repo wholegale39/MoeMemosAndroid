@@ -1,6 +1,7 @@
 package me.mudkip.moememos.ui.page.memos
 
 import android.net.Uri
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -158,7 +159,9 @@ fun MemosList(
                 .fillMaxSize()
                 .consumeWindowInsets(contentPadding),
             state = lazyListState,
-            contentPadding = listContentPadding
+            contentPadding = listContentPadding,
+            // flomo 真机卡片间隙 36px（≈10dp）；首条卡片顶在列表顶部（下面紧贴 appBar 结束 y=536）。
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (filteredMemos.isEmpty() && anyFilterActive) {
                 item(key = "no_result") {

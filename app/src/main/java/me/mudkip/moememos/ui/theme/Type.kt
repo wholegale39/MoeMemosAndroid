@@ -67,8 +67,9 @@ val Typography = Typography(
     titleMedium = style(16, 24, FontWeight.Medium),
     titleSmall = style(15, 22, FontWeight.Medium),
 
-    // 正文：笔记内容走 bodyLarge
-    bodyLarge = style(15, 24),
+    // 正文：笔记内容走 bodyLarge。15sp 字号不变；行高按 flomo 真机卡片实测
+    // 逐行墨迹间距 96px@3.5x（≈27.4dp）取 27.5sp（BodyMultiDefault 24sp + lineSpacingExtra 4dp）。
+    bodyLarge = style(15, 24).copy(lineHeight = 27.5.sp),
     bodyMedium = style(14, 22),
     bodySmall = style(12, 20),
 

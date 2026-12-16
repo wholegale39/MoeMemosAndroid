@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 发笔记底栏的「…」：flomo 真机三枚实心圆点，直径 14px（4dp）、间距 21px（6dp） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF2E2E2E"
+        android:pathData="M5.45,9.82a2.18,2.18 0 1,0 0,4.36a2.18,2.18 0 1,0 0,-4.36Z M12,9.82a2.18,2.18 0 1,0 0,4.36a2.18,2.18 0 1,0 0,-4.36Z M18.55,9.82a2.18,2.18 0 1,0 0,4.36a2.18,2.18 0 1,0 0,-4.36Z" />
+</vector>

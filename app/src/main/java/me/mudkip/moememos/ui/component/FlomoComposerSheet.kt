@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -311,26 +312,33 @@ private fun ComposerBottomBar(
     onOpenFullEditor: () -> Unit,
 ) {
     var moreExpanded by remember { mutableStateOf(false) }
+    val toolTint = Color(0xFF454545)
 
+    // flomo 5.7.0 真机实测（toolbar_container）：
+    // 高 48dp，左右 12dp 外边距；工具热区 36dp，标签键 27dp，两处分隔区各 18dp；
+    // 右侧空输入时「麦克风白圆 36dp + 间隔 8dp + 灰底发送胶囊 52×36dp」，
+    // 有文字时只剩「绿底 #67CC81 发送胶囊 52×36dp」，上面没有麦克风。
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(54.dp)
-            .padding(start = 8.dp, end = 10.dp),
+            .padding(start = 11.dp, end = 12.dp, bottom = 8.dp)
+            .height(48.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // #
+        // #（flomo 真机墨迹 16dp 斜体粗线，# 热区 27dp 但中心比文字版再靠左 4dp）
         ComposerTool(
             contentDescription = stringResource(R.string.tag),
-            onClick = { commit(value.insertAtCursor("#")) }
+            onClick = { commit(value.insertAtCursor("#")) },
+            width = 27.dp
         ) {
-            Text(
-                text = "#",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF323232)
+            Icon(
+                painter = painterResource(R.drawable.flomo_ic_composer_hash),
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = toolTint
             )
         }
+        Spacer(modifier = Modifier.width(4.dp))
 
         // 图片
         ComposerTool(
@@ -341,7 +349,7 @@ private fun ComposerBottomBar(
                 painter = painterResource(R.drawable.flomo_ic_composer_image),
                 contentDescription = null,
                 modifier = Modifier.size(22.dp),
-                tint = Color(0xFF323232)
+                tint = toolTint
             )
         }
 
@@ -352,11 +360,12 @@ private fun ComposerBottomBar(
             contentDescription = stringResource(R.string.composer_bold),
             onClick = { commit(value.wrap("**", "**")) }
         ) {
+            // flomo 真机 B 墨迹 46×56px（13×16dp），比原来的 19sp 再大一档
             Text(
                 text = "B",
-                fontSize = 19.sp,
+                fontSize = 23.sp,
                 fontWeight = FontWeight.Black,
-                color = Color(0xFF323232)
+                color = toolTint
             )
         }
 
@@ -369,7 +378,7 @@ private fun ComposerBottomBar(
                 painter = painterResource(R.drawable.flomo_ic_composer_list),
                 contentDescription = null,
                 modifier = Modifier.size(22.dp),
-                tint = Color(0xFF323232)
+                tint = toolTint
             )
         }
 
@@ -379,20 +388,21 @@ private fun ComposerBottomBar(
         Box {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
-                    .background(if (formatBarVisible) Color(0xFFE9E9E9) else Color(0xFFF3F3F3))
+                    .background(if (formatBarVisible) Color(0xFFEFEFEF) else Color.Transparent)
                     .combinedClickable(
                         onClick = onToggleFormat,
                         onLongClick = { moreExpanded = true }
                     ),
                 contentAlignment = Alignment.Center
             ) {
+                // flomo 真机「…」三枚 14px 圆点、间距 21px，整体约 16dp 宽
                 Icon(
-                    painter = painterResource(R.drawable.flomo_ic_ellipsis_16),
+                    painter = painterResource(R.drawable.flomo_ic_composer_more),
                     contentDescription = stringResource(R.string.composer_more_tools),
-                    modifier = Modifier.size(16.dp),
-                    tint = if (formatBarVisible) Color(0xFF1F1F1F) else Color(0xFF323232)
+                    modifier = Modifier.size(22.dp),
+                    tint = if (formatBarVisible) Color(0xFF1F1F1F) else toolTint
                 )
             }
             DropdownMenu(
@@ -448,39 +458,42 @@ private fun ComposerBottomBar(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        // 麦克风：本机录音
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(Color.White)
-                .border(1.dp, Color(0xFFF0F0F0), CircleShape)
-                .clickable(onClick = onMic),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.flomo_ic_home_input_mic),
-                contentDescription = stringResource(R.string.voice_input),
-                modifier = Modifier.size(19.dp),
-                tint = ComposerGreen
-            )
+        // 麦克风只在空输入时出现（有文字时 flomo 隐藏它，只留发送）
+        if (!canSend) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color.White)
+                    .border(1.dp, Color(0xFFF2F2F2), CircleShape)
+                    .clickable(onClick = onMic),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.flomo_ic_home_input_mic),
+                    contentDescription = stringResource(R.string.voice_input),
+                    modifier = Modifier.size(20.dp),
+                    tint = ComposerSendGreen
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
         }
-        Spacer(modifier = Modifier.width(10.dp))
 
-        // 发送
+        // 发送：52×36dp 圆角胶囊，有内容 #67CC81，空输入 #EFEFEF
         Box(
             modifier = Modifier
-                .size(42.dp)
-                .clip(CircleShape)
-                .background(if (canSend) ComposerGreen else Color(0xFFEDEDED))
+                .size(width = 52.dp, height = 36.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(if (canSend) ComposerSendGreen else Color(0xFFEFEFEF))
                 .clickable(enabled = canSend, onClick = onSend),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 painter = painterResource(R.drawable.flomo_ic_composer_send),
                 contentDescription = stringResource(R.string.confirm),
-                modifier = Modifier.size(20.dp),
-                tint = if (canSend) Color.White else Color(0xFFD8D8D8)
+                // 真机里纸飞机墨迹 62×58px，中心比胶囊几何中心偏右约 5px（1.4dp）
+                modifier = Modifier.size(22.dp).offset(x = 1.dp),
+                tint = if (canSend) Color.White else Color(0xFFD4D4D4)
             )
         }
     }
@@ -488,16 +501,20 @@ private fun ComposerBottomBar(
 
 private val ComposerGreen = Color(0xFF30CF79)
 
-/** 底部工具条上一枚图标按钮（42dp 热区）。 */
+/** flomo 5.7.0 输入条发送按钮实测色 #67CC81（不是抽屉/主色那个 #30CF79）。 */
+private val ComposerSendGreen = Color(0xFF67CC81)
+
+/** 底部工具条上一枚图标按钮（flomo 热区 36dp，标签键 27dp）。 */
 @Composable
 private fun ComposerTool(
     contentDescription: String,
     onClick: () -> Unit,
+    width: androidx.compose.ui.unit.Dp = 36.dp,
     content: @Composable () -> Unit,
 ) {
     Box(
         modifier = Modifier
-            .size(42.dp)
+            .size(width = width, height = 36.dp)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -531,13 +548,18 @@ private fun FormatDivider() {
 
 @Composable
 private fun ToolbarDivider() {
+    // 真机两处分隔区各 18dp 宽，中间一条 1dp 浅灰线
     Box(
-        modifier = Modifier
-            .padding(horizontal = 2.dp)
-            .width(1.dp)
-            .height(22.dp)
-            .background(Color(0xFFEDEDED))
-    )
+        modifier = Modifier.size(width = 18.dp, height = 22.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .width(1.dp)
+                .height(22.dp)
+                .background(Color(0xFFEDEDED))
+        )
+    }
 }
 
 /** 已加上的图片 / 视频 / 附件：56dp 缩略图，右上角一颗删除。 */

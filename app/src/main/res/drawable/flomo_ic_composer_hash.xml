@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 发笔记底栏的 #：flomo 真机墨迹 56px（16dp），两竖略向右斜、圆头，字重中等 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:pathData="M10.2,4.6 L7.8,19.4 M17.4,4.6 L15.0,19.4 M4.2,9.4 L19.8,9.4 M4.2,14.6 L19.8,14.6"
+        android:strokeColor="#FF2E2E2E"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+</vector>

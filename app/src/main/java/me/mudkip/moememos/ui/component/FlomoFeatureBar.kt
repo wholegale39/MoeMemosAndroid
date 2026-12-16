@@ -75,14 +75,16 @@ fun FlomoFeatureBar(
             .background(MaterialTheme.colorScheme.background)
             .height(FlomoFeatureBarHeight)
             .horizontalScroll(rememberScrollState())
-            .padding(vertical = 12.dp),
+            // 5.7.0 真机实测：胶囊白色可见高度 126px = 36dp（栏高 64dp，上下各留 14dp）
+            .padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         entries.forEachIndexed { index, entry ->
             FlomoFeaturePill(
                 entry = entry,
                 onClick = { onEntryClick(index) },
-                startSpacing = if (index == 0) 6.dp else 8.dp
+                // 真机首枚胶囊白底从 x=42px（12dp）开始，后续胶囊间距 28px（8dp）
+                startSpacing = if (index == 0) 12.dp else 8.dp
             )
         }
         // 右端留一点气口，最后一个胶囊不贴屏幕边

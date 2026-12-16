@@ -153,39 +153,41 @@ fun FlomoAudioRow(
         }
     }
 
+    // flomo 5.7.0 真机实测（newAudioView）：面板 1152×175px = 50dp 高、#F8F8F8、
+    // 8dp 圆角；播放键是 42dp 宽热区里一枚纯黑圆角三角（无白底圆）；
+    // 进度轨道 2dp #D5D5D5、滑块 8dp #B8B8B8 压在起点；时长与「原文 ›」12sp #9D9D9D。
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 10.dp)
+            .padding(top = 8.dp)
+            .height(50.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            .background(Color(0xFFF8F8F8)),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(26.dp)
-                .clip(CircleShape)
-                .background(Color.White)
+                .size(width = 42.dp, height = 50.dp)
                 .pointerInput(failed) { if (!failed) detectTapGestures { toggle() } },
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                painter = painterResource(
+                    if (playing) R.drawable.flomo_ic_audio_pause else R.drawable.flomo_ic_audio_play
+                ),
                 contentDescription = stringResource(
                     if (playing) R.string.audio_pause else R.string.audio_play
                 ),
-                modifier = Modifier.size(16.dp),
-                tint = MaterialTheme.colorScheme.onSurface
+                modifier = Modifier.size(20.dp),
+                tint = Color.Black
             )
         }
-        Spacer(modifier = Modifier.width(10.dp))
 
-        // 细进度线 + 小圆点：flomo 的播放器没有轨道高度，就是一条 2dp 的线
+        // 细进度线 + 圆形滑块：轨道 2dp，滑块 8dp 贴齐轨道左端
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(20.dp)
+                .height(50.dp)
                 .pointerInput(durationMs) {
                     val width = size.width.toFloat()
                     detectTapGestures { offset ->
@@ -197,6 +199,8 @@ fun FlomoAudioRow(
             contentAlignment = Alignment.CenterStart
         ) {
             var trackWidth by remember { mutableIntStateOf(0) }
+            val handleSize = 8.dp
+            val handlePx = with(androidx.compose.ui.platform.LocalDensity.current) { handleSize.toPx() }
             val fraction = if (durationMs > 0) {
                 (positionMs.toFloat() / durationMs).coerceIn(0f, 1f)
             } else {
@@ -208,31 +212,34 @@ fun FlomoAudioRow(
                         .fillMaxWidth()
                         .height(2.dp)
                         .clip(RoundedCornerShape(1.dp))
-                        .background(MaterialTheme.colorScheme.outlineVariant)
+                        .background(Color(0xFFD5D5D5))
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(fraction)
                         .height(2.dp)
                         .clip(RoundedCornerShape(1.dp))
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant)
+                        .background(Color(0xFF9D9D9D))
                 )
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset((trackWidth * fraction).roundToInt(), 0) }
-                        .size(6.dp)
+                        .offset {
+                            val max = (trackWidth - handlePx).coerceAtLeast(0f)
+                            IntOffset((max * fraction).roundToInt(), 0)
+                        }
+                        .size(handleSize)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant)
+                        .background(Color(0xFFB8B8B8))
                         .align(Alignment.CenterStart)
                 )
             }
         }
 
-        Spacer(modifier = Modifier.width(10.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = formatDuration(if (durationMs > 0) durationMs else positionMs),
             fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = Color(0xFF9D9D9D)
         )
         if (onOpenOriginal != null) {
             Spacer(modifier = Modifier.width(10.dp))
@@ -246,16 +253,16 @@ fun FlomoAudioRow(
                 Text(
                     text = R.string.memo_original.string,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = Color(0xFF9D9D9D)
                 )
                 Icon(
                     painter = painterResource(R.drawable.flomo_ic_arrow_right),
                     contentDescription = null,
                     modifier = Modifier.size(12.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = Color(0xFF9D9D9D)
                 )
             }
+            Spacer(modifier = Modifier.width(13.dp))
         }
     }
 }

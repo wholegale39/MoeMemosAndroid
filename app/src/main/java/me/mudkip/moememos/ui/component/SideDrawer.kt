@@ -69,11 +69,11 @@ import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.page.common.RouteName
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 import java.time.temporal.TemporalAdjusters
-import java.time.temporal.WeekFields
 import java.util.Locale
 
 /**
@@ -213,8 +213,9 @@ fun SideDrawer(
         }
     }
 
-    // flomo 的 RecyclerView 左右各 22dp，所有条目都在这个网格里
-    LazyColumn(modifier = Modifier.fillMaxHeight().padding(horizontal = 22.dp)) {
+    // flomo 真机实测：选中行绿底从 x=56px（16dp）到 x=1038px（296.6dp），
+    // 即列表左右各留 16dp；行内再缩进到图标 30dp / 文字 55dp。
+    LazyColumn(modifier = Modifier.fillMaxHeight().padding(horizontal = 16.dp)) {
         item {
             DrawerHeader(
                 // 侧边栏按需求固定显示自家的名字，不再挂 flomo 的「⚡升级 PRO」徽章
@@ -236,7 +237,7 @@ fun SideDrawer(
         item {
             DrawerContribution(
                 days = memosViewModel.matrix,
-                modifier = Modifier.padding(start = 5.dp, end = 5.dp, top = 15.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 11.dp, end = 11.dp, top = 15.dp, bottom = 8.dp),
             )
         }
 
@@ -320,7 +321,6 @@ fun SideDrawer(
             DrawerMenuRow(
                 label = R.string.daily_review.string,
                 iconRes = R.drawable.flomo_icon_review,
-                dot = !reviewedToday,
                 onClick = { openReview() }
             )
         }
@@ -610,7 +610,8 @@ private fun DrawerHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 4.dp, top = 28.dp)
+            // 真机 user_info 顶到状态栏下 y=144px，无额外上边距；名字墨迹 x=105px（30dp）
+            .padding(start = 14.dp, end = 10.dp)
             .height(48.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -662,7 +663,7 @@ private fun DrawerStats(memos: Int, tags: Int, days: Int) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, end = 8.dp, top = 16.dp)
+            .padding(start = 14.dp, end = 14.dp, top = 16.dp)
     ) {
         listOf(
             memos.toString() to R.string.drawer_stat_memos.string,
@@ -701,50 +702,56 @@ private fun DrawerContribution(
     modifier: Modifier = Modifier,
 ) {
     val today = LocalDate.now()
-    val firstDayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    // flomo 真机 104 实测：月标落在「包含某月 1 号的那一周」那一列（10 月在列 0、11 月在列 4、
+    // 12 月在列 9），说明它的周网格是周一起始，不随系统 Locale 变。
+    val firstDayOfWeek = DayOfWeek.MONDAY
     val counts = remember(days) { days.associate { it.date to it.count } }
-    val cell = 11.dp
-    val gap = 3.dp
+    // flomo 5.7.0 抽屉真机实测（ContributionGraphView）：
+    // 固定 12 列 × 7 行，格子约 51px（14.6dp）、列距约 75.5px（21.6dp → gap 7dp），
+    // 首格左边距 ≈3.5dp；月标 12sp，网格下 8dp 起。
+    val weeks = 12
+    val cell = 14.6.dp
+    val gap = 7.dp
+    val halfGap = 3.5.dp
+    val thisWeekStart = today.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
+    val gridStart = thisWeekStart.minusWeeks((weeks - 1).toLong())
 
-    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val weeks = (((maxWidth + gap) / (cell + gap)).toInt()).coerceIn(6, 26)
-        val thisWeekStart = today.with(TemporalAdjusters.previousOrSame(firstDayOfWeek))
-        val gridStart = thisWeekStart.minusWeeks((weeks - 1).toLong())
-
-        Column {
-            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                for (week in 0 until weeks) {
-                    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-                        for (dayIndex in 0 until 7) {
-                            val date = gridStart.plusDays((week * 7 + dayIndex).toLong())
-                            HeatCell(
-                                size = cell,
-                                count = if (date.isAfter(today)) null else counts[date] ?: 0,
-                                isToday = date == today,
-                            )
-                        }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(start = halfGap),
+            horizontalArrangement = Arrangement.spacedBy(gap)
+        ) {
+            for (week in 0 until weeks) {
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    for (dayIndex in 0 until 7) {
+                        val date = gridStart.plusDays((week * 7 + dayIndex).toLong())
+                        HeatCell(
+                            size = cell,
+                            count = if (date.isAfter(today)) null else counts[date] ?: 0,
+                            isToday = date == today,
+                        )
                     }
                 }
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            // 之前这里写死 height(14.dp)：Text 被 maxHeight 压到 14dp 后，
-            // 中文字形下半截被裁掉（截图里「8月…12月」只剩上半截）。
-            // 改成 heightIn(min = 16.dp) + 明确 lineHeight，让月份完整显示。
-            Box(modifier = Modifier.fillMaxWidth().heightIn(min = 16.dp)) {
-                for (week in 0 until weeks) {
-                    val weekDate = gridStart.plusDays((week * 7).toLong())
-                    val previous = gridStart.plusDays(((week - 1) * 7).toLong())
-                    if (week == 0 || weekDate.monthValue != previous.monthValue) {
-                        Text(
-                            text = "${weekDate.monthValue}月",
-                            fontSize = 10.sp,
-                            lineHeight = 13.sp,
-                            color = DrawerHint,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.offset(x = (cell + gap) * week),
-                        )
-                    }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Box(modifier = Modifier.fillMaxWidth().heightIn(min = 20.dp)) {
+            for (week in 0 until weeks) {
+                val weekStart = gridStart.plusDays((week * 7).toLong())
+                // 这一周里只要跨过某月 1 号，就在这一列标该月（与 flomo 真机 104 的 10/11/12 月位置一致）
+                val firstOfMonth = (0 until 7)
+                    .map { weekStart.plusDays(it.toLong()) }
+                    .firstOrNull { it.dayOfMonth == 1 }
+                if (firstOfMonth != null) {
+                    Text(
+                        text = "${firstOfMonth.monthValue}月",
+                        fontSize = 12.sp,
+                        lineHeight = 20.sp,
+                        color = DrawerHint,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.offset(x = halfGap + (cell + gap) * week),
+                    )
                 }
             }
         }
@@ -793,13 +800,13 @@ private fun DrawerMenuRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 2.dp)
             .clip(shape)
             .background(if (selected) DrawerGreen else Color.Transparent)
             .clickable(onClick = onClick)
-            // flomo 5.7.0 真机实测：主菜单文字 x=193px(55dp)、图标中心 37dp，
-            // 即 22dp 抽屉内边距 + 2dp 行留白 + 5dp 行内留白 + 16dp 图标 + 10dp 间距。
-            .padding(start = 5.dp + indent, end = 4.dp)
+            // flomo 5.7.0 真机实测：图标 x=105px(30dp)、主菜单文字 x=193px(55dp)、
+            // 选中绿底 56..1038px（左右各 16dp）。即 16dp 列表边距 + 13dp 行内边距
+            // + 16dp 图标 + 10dp 间距 = 55dp。
+            .padding(start = 13.dp + indent, end = 13.dp)
             .heightIn(min = 40.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -853,7 +860,8 @@ private fun WidgetBanner(onClick: () -> Unit, onDismiss: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 20.dp)
+            // 真机 drawer_widget x=77px（22dp）：列表 16dp 边距 + 6dp
+            .padding(start = 6.dp, end = 6.dp, top = 20.dp)
             .clip(RoundedCornerShape(6.dp))
             .background(Color(0x0C000000))
             .clickable(onClick = onClick)
@@ -937,6 +945,7 @@ private fun DrawerGroupHeader(
             .height(36.dp)
             .clip(RoundedCornerShape(6.dp))
             .clickable(onClick = onToggle)
+            // 真机「置顶标签 / 全部标签」文字墨迹 x=105px（30dp）= 16dp 列表边距 + 14dp
             .padding(start = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

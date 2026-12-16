@@ -100,7 +100,8 @@ fun TagDrawerItem(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
+            // flomo view_tag_drawer_item：上下 padding 10dp + 16sp 行高 ≈ 40dp（真机 139px）
+            .height(40.dp)
             .clip(RoundedCornerShape(8.dp))
             .combinedClickable(
                 onClick = ::openTag,
@@ -120,7 +121,8 @@ fun TagDrawerItem(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = (10 + 35 * depth).dp, end = 6.dp),
+                // flomo tagTextLayout paddingStart=8dp，列表 16dp 边距 → 图标盒 24dp 起
+                .padding(start = (8 + 35 * depth).dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (emoji.isNullOrBlank()) {

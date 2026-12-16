@@ -98,14 +98,11 @@ fun MemosHomePage(
     // appBarInsightLayout / appBarReviewLayout / appBarRandomWalkLayout，
     // 图标是 ic_scroll_insight / ic_scroll_review / icon_random_walk。
     // 会员那个入口（freeMembershipRedDot）这个 app 没有对应能力，去掉了。
-    var reviewedToday by remember { mutableStateOf(FlomoReviewMarks.reviewedToday(context)) }
+    // flomo 5.7.0 首页真机三枚胶囊均无红点（每日回顾那枚只是试用标记，
+    // 普通账号不显示）；这里也不画点，保持胶囊宽度 110dp 与原版一致。
     val entries = listOf(
         FlomoFeatureEntry(R.string.insight_title.string, R.drawable.flomo_ic_scroll_insight),
-        FlomoFeatureEntry(
-            R.string.daily_review.string,
-            R.drawable.flomo_ic_scroll_review,
-            showDot = !reviewedToday
-        ),
+        FlomoFeatureEntry(R.string.daily_review.string, R.drawable.flomo_ic_scroll_review),
         FlomoFeatureEntry(R.string.random_walk.string, R.drawable.flomo_icon_random_walk),
     )
 
@@ -197,7 +194,6 @@ fun MemosHomePage(
                             0 -> navController.navigate(RouteName.AI_INSIGHT)
                             1 -> {
                                 FlomoReviewMarks.markReviewedToday(context)
-                                reviewedToday = true
                                 navController.navigate(RouteName.DAILY_REVIEW)
                             }
                             else -> navController.navigate(RouteName.RANDOM_WALK)
