@@ -481,4 +481,21 @@
     <string name="help_center_desc">· 点右下角的圆形按钮可以快速新建笔记\n· 长按底部输入框可直接录音\n· 在侧边栏给标签设置 emoji 后，标签行会显示对应图标\n· 删除的 memo 会在回收站保留 30 天\n· 更多问题与源码见项目主页</string>
     <string name="help_center_open_docs">打开项目主页</string>
     <string name="settings_section_more">更多功能</string>
+
+    <!-- 登录页（对齐 flomo 5.7.1 登录界面） -->
+    <string name="login_hi">Hi,</string>
+    <string name="login_long_time_no_see">long time no see</string>
+    <string name="login_subtitle">We\'re not only taking notes,\nwe\'re reinforcing our future selves.</string>
+    <string name="login_button">Log in</string>
+    <string name="login_agreement_prefix">Read and agree to </string>
+    <string name="login_agreement_and"> and </string>
+    <string name="login_terms_title">Terms of Service</string>
+    <string name="login_please_agree">Please read and agree to the Terms of Service and Privacy Policy first.</string>
+    <string name="login_how_to_get_token">How to get a token</string>
+    <string name="login_memos_website">Memos website</string>
+    <string name="login_got_it">Got it</string>
+    <string name="login_host_edit">Edit</string>
+    <string name="login_terms_body">MoeMemos is an open-source client for Memos.\n\nYou connect to a Memos service that you deploy yourself or are authorized to use, using its server address and an Access Token. Your account, memos and attachments stay on that server; this app does not provide hosted accounts, password recovery or other hosted services.\n\nPlease keep your server address and Access Token safe and do not share them with others.</string>
+    <string name="login_token_help_body">1. Open your Memos server in a browser and sign in.\n2. Go to Settings → Access Tokens.\n3. Create a new token (any name will do), then copy it into the Access Token field above.\n\nTip: choosing a token that never expires saves you from logging in again later.</string>
+    <string name="login_privacy_body">This app does not collect or upload your personal information.\n\nYour server address, Access Token and account label are stored only on this device and are used only to connect to your Memos server; memo content is transmitted only between you and the server you enter.\n\nPhotos, voice clips and other attachments are synced to your own server only when you choose to add them.</string>
 </resources>
