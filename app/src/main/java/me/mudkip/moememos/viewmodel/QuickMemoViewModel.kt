@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import me.mudkip.moememos.ext.recordMemoSource
 import me.mudkip.moememos.R
 import me.mudkip.moememos.data.model.Account
 import me.mudkip.moememos.data.model.MemoVisibility
@@ -247,6 +248,7 @@ class QuickMemoViewModel @Inject constructor(
             when (response) {
                 is ApiResponse.Success -> {
                     WidgetUpdater.updateWidgets(getApplication())
+                    getApplication<Application>().recordMemoSource(response.data.identifier, "quick")
                     _events.send(QuickMemoEvent.Saved)
                 }
                 is ApiResponse.Failure.Error,

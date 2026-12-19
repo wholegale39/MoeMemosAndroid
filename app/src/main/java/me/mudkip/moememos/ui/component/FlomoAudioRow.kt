@@ -76,42 +76,22 @@ fun FlomoAudioRow(
 
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
     var playing by remember { mutableStateOf(false) }
+    var preparing by remember { mutableStateOf(false) }
     var durationMs by remember { mutableIntStateOf(0) }
     var positionMs by remember { mutableIntStateOf(0) }
     var failed by remember { mutableStateOf(false) }
 
+    // 性能：以前每渲染一条语音就 new 一个 MediaPlayer + prepareAsync（列表一屏十几条语音时
+    // 主线程和 MediaServer 都被拖住，首页滚动发卡）。现在点了播放才创建，离屏/切走就释放。
     DisposableEffect(source) {
         if (source == null) {
             failed = true
-            onDispose { }
-        } else {
-            val mp = MediaPlayer()
-            runCatching {
-                when (source) {
-                    is File -> mp.setDataSource(source.absolutePath)
-                    is android.net.Uri -> mp.setDataSource(context, source)
-                    else -> mp.setDataSource(source.toString())
-                }
-                mp.setOnPreparedListener {
-                    durationMs = it.duration.coerceAtLeast(0)
-                }
-                mp.setOnCompletionListener {
-                    playing = false
-                    positionMs = 0
-                    it.seekTo(0)
-                }
-                mp.setOnErrorListener { _, _, _ ->
-                    failed = true
-                    playing = false
-                    true
-                }
-                mp.prepareAsync()
-            }.onFailure { failed = true }
-            player = mp
-            onDispose {
-                runCatching { mp.release() }
-                player = null
-            }
+        }
+        onDispose {
+            player?.let { mp -> runCatching { mp.stop(); mp.release() } }
+            player = null
+            playing = false
+            preparing = false
         }
     }
 
@@ -129,18 +109,62 @@ fun FlomoAudioRow(
     }
 
     fun toggle() {
-        val mp = player ?: return
         if (failed) return
-        runCatching {
-            if (playing) {
-                mp.pause()
+        val mp = player
+        if (mp != null) {
+            runCatching {
+                if (playing) {
+                    mp.pause()
+                    playing = false
+                } else {
+                    if (durationMs > 0 && positionMs >= durationMs) mp.seekTo(0)
+                    mp.start()
+                    playing = true
+                }
+            }.onFailure {
+                failed = true
                 playing = false
-            } else {
-                if (positionMs >= durationMs && durationMs > 0) mp.seekTo(0)
-                mp.start()
-                playing = true
             }
-        }.onFailure { failed = true }
+            return
+        }
+        if (preparing || source == null) return
+        preparing = true
+        val created = MediaPlayer()
+        runCatching {
+            when (source) {
+                is File -> created.setDataSource(source.absolutePath)
+                is android.net.Uri -> created.setDataSource(context, source)
+                else -> created.setDataSource(source.toString())
+            }
+            created.setOnPreparedListener { prepared ->
+                preparing = false
+                durationMs = prepared.duration.coerceAtLeast(0)
+                player = prepared
+                runCatching {
+                    prepared.start()
+                    playing = true
+                }.onFailure {
+                    failed = true
+                    playing = false
+                }
+            }
+            created.setOnCompletionListener {
+                playing = false
+                positionMs = 0
+                it.seekTo(0)
+            }
+            created.setOnErrorListener { _, _, _ ->
+                failed = true
+                playing = false
+                preparing = false
+                true
+            }
+            created.prepareAsync()
+        }.onFailure {
+            failed = true
+            preparing = false
+            runCatching { created.release() }
+        }
     }
 
     fun seekToFraction(fraction: Float) {
@@ -206,7 +230,10 @@ fun FlomoAudioRow(
             } else {
                 0f
             }
-            Box(modifier = Modifier.fillMaxWidth().onSizeChanged { trackWidth = it.width }) {
+            Box(
+                modifier = Modifier.fillMaxWidth().onSizeChanged { trackWidth = it.width },
+                contentAlignment = Alignment.CenterStart
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

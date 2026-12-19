@@ -521,4 +521,32 @@
     <string name="pref_home_input_bar">Show input bar on home</string>
     <string name="pref_home_shortcuts">Show shortcuts on home</string>
     <string name="archive_empty_hint">Tap … on a memo and choose Archive to file it here. Archived memos stay out of the home list.</string>
+
+    <!-- 偏好设置新增：行高 / 显示笔记来源 / AI 洞察入口 / 账号与密码 / 来源 -->
+    <string name="account_password">Account &amp; password</string>
+    <string name="pref_line_height">Line height</string>
+    <string name="pref_line_compact">Compact</string>
+    <string name="pref_line_classic">Classic</string>
+    <string name="pref_line_loose">Loose</string>
+    <string name="pref_show_source">Show memo source</string>
+    <string name="pref_source_off">Off</string>
+    <string name="pref_source_on">On</string>
+    <string name="pref_home_insight_entry">Show AI Insight entry on home</string>
+    <string name="source_composer">Home input</string>
+    <string name="source_voice">Voice input</string>
+    <string name="source_editor">Full editor</string>
+    <string name="source_quick">Quick memo</string>
+    <string name="source_ai">AI Insight</string>
+    <string name="source_share">Shared in</string>
+    <string name="source_remote">Other device</string>
+    <string name="home_menu_sort">Sort</string>
+    <string name="home_menu_sort_newest">Created time, newest first</string>
+    <string name="home_menu_sort_oldest">Created time, oldest first</string>
+    <string name="home_menu_source">Memo source</string>
+    <string name="home_menu_source_all">All</string>
+
+    <!-- 发笔记：@ 关联笔记 / 文字背景色 -->
+    <string name="composer_highlight">Text background color</string>
+    <string name="composer_mention_title">Link a memo</string>
+    <string name="composer_mention_search">Search memos to link</string>
 </resources>

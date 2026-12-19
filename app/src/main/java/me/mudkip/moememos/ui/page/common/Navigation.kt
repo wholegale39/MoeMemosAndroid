@@ -65,7 +65,7 @@ fun Navigation() {
     val appSettings by context.settingsDataStore.data.collectAsState(initial = Settings())
 
     CompositionLocalProvider(LocalRootNavController provides navController) {
-        MoeMemosTheme(bodyFontScale = appSettings.memoFontScale) {
+        MoeMemosTheme(bodyFontScale = appSettings.memoFontScale, bodyLineHeightScale = appSettings.memoLineHeightScale) {
             NavHost(
                 // 之前这里是 surface（纯白）。页面本身是 #F9F9F9，转场的那一瞬间
                 // 底层 NavHost 会透出白色，切页时闪一下。

@@ -1,5 +1,6 @@
 package me.mudkip.moememos.data.local.entity
 
+import androidx.compose.runtime.Immutable
 import androidx.room.Entity
 import androidx.room.Ignore
 import androidx.room.Index
@@ -15,6 +16,7 @@ import java.time.Instant
         Index(value = ["accountKey", "remoteId"])
     ]
 )
+@Immutable
 data class MemoEntity(
     @PrimaryKey
     val identifier: String,

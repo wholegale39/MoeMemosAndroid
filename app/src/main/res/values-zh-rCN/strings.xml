@@ -238,4 +238,32 @@
     <string name="pref_home_input_bar">首页显示输入框</string>
     <string name="pref_home_shortcuts">首页快捷入口</string>
     <string name="archive_empty_hint">在笔记右上角「…」菜单里点「归档」，笔记会收进这里，不再混在首页列表里。</string>
+
+    <!-- 偏好设置新增：行高 / 显示笔记来源 / AI 洞察入口 / 账号与密码 / 来源 -->
+    <string name="account_password">账号与密码</string>
+    <string name="pref_line_height">行高</string>
+    <string name="pref_line_compact">紧凑</string>
+    <string name="pref_line_classic">经典</string>
+    <string name="pref_line_loose">宽松</string>
+    <string name="pref_show_source">显示笔记来源</string>
+    <string name="pref_source_off">不显示</string>
+    <string name="pref_source_on">显示</string>
+    <string name="pref_home_insight_entry">首页显示 AI 洞察入口</string>
+    <string name="source_composer">首页输入</string>
+    <string name="source_voice">语音输入</string>
+    <string name="source_editor">完整编辑器</string>
+    <string name="source_quick">快捷记一笔</string>
+    <string name="source_ai">AI 洞察</string>
+    <string name="source_share">微信分享</string>
+    <string name="source_remote">其他设备</string>
+    <string name="home_menu_sort">排序方式</string>
+    <string name="home_menu_sort_newest">创建时间，从新到旧</string>
+    <string name="home_menu_sort_oldest">创建时间，从旧到新</string>
+    <string name="home_menu_source">笔记来源</string>
+    <string name="home_menu_source_all">全部</string>
+
+    <!-- 发笔记：@ 关联笔记 / 文字背景色 -->
+    <string name="composer_highlight">文字背景色</string>
+    <string name="composer_mention_title">关联笔记</string>
+    <string name="composer_mention_search">搜索要关联的笔记</string>
 </resources>

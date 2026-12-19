@@ -1197,9 +1197,28 @@ private data class VisibleTagRow(
 )
 
 private fun buildDrawerTagTree(ordered: List<String>): List<DrawerTagNode> {
-    val byParent = ordered.groupBy { tag ->
-        val slash = tag.lastIndexOf('/')
-        if (slash < 0) "" else tag.substring(0, slash)
+    // memos 服务端返回的标签只有叶子（如「中国/世界格局」），父级「中国」本身没被单独用过时
+    // 不在列表里。这里按 order 顺序把所有祖先合成出来，抽屉才会出现可展开的父标签和箭头。
+    val nodeOrder = LinkedHashMap<String, Unit>()
+    ordered.forEach { tag ->
+        if (tag.startsWith("/")) {
+            nodeOrder[tag] = Unit
+        } else {
+            var idx = -1
+            while (true) {
+                val slash = tag.indexOf('/', idx + 1)
+                val prefix = if (slash < 0) tag else tag.substring(0, slash)
+                if (prefix.isNotEmpty()) nodeOrder[prefix] = Unit
+                if (slash < 0) break
+                idx = slash
+            }
+        }
+    }
+    val byParent = LinkedHashMap<String, MutableList<String>>()
+    nodeOrder.keys.forEach { node ->
+        val slash = node.lastIndexOf('/')
+        val parent = if (slash <= 0) "" else node.substring(0, slash)
+        byParent.getOrPut(parent) { mutableListOf() }.add(node)
     }
     fun build(parent: String): List<DrawerTagNode> = byParent[parent].orEmpty().map { tag ->
         DrawerTagNode(tag, build(tag))

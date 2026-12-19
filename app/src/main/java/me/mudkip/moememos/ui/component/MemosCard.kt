@@ -68,6 +68,7 @@ import me.mudkip.moememos.data.service.AiSettingsStorage
 import me.mudkip.moememos.data.service.MemoAiService
 import me.mudkip.moememos.data.model.MemoEditGesture
 import me.mudkip.moememos.ext.icon
+import me.mudkip.moememos.ext.memoSourceLabelRes
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ext.titleResource
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
@@ -96,6 +97,8 @@ fun MemosCard(
     editGesture: MemoEditGesture = MemoEditGesture.NONE,
     previewMode: Boolean = false,
     showSyncStatus: Boolean = false,
+    showMemoSource: Boolean = false,
+    memoSource: String? = null,
     onTagClick: ((String) -> Unit)? = null
 ) {
     val memosViewModel = LocalMemos.current
@@ -161,6 +164,15 @@ fun MemosCard(
                         lineHeight = 17.sp,
                         color = Color(0xFF9D9D9D)
                     )
+                    if (showMemoSource) {
+                        Text(
+                            text = stringResource(memoSourceLabelRes(memoSource ?: "remote")),
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            color = Color(0xFFB5B5B5),
+                            modifier = Modifier.padding(start = 6.dp)
+                        )
+                    }
                     if (showSyncStatus && memo.needsSync) {
                         Icon(
                             imageVector = Icons.Outlined.CloudOff,

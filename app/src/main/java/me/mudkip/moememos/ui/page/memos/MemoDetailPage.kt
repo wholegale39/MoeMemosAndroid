@@ -249,6 +249,9 @@ fun MemoDetailPage(
                         memo = m,
                         expanded = showActionMenu,
                         onDismiss = { showActionMenu = false },
+                        // 锚点必须贴在右上角「…」这一侧；不给 align 时零尺寸锚点落在 Row 左端，
+                        // 弹窗就偏到屏幕左边去了。
+                        modifier = Modifier.align(Alignment.CenterEnd),
                         leadingItems = {
                             DropdownMenuItem(
                                 text = { Text(R.string.ai_insight.string) },

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -26,12 +27,15 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckBox
 import androidx.compose.material.icons.outlined.FormatQuote
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,8 +65,10 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
 import me.mudkip.moememos.R
+import me.mudkip.moememos.data.local.entity.MemoEntity
 import me.mudkip.moememos.data.local.entity.ResourceEntity
 import me.mudkip.moememos.ext.string
+import me.mudkip.moememos.viewmodel.LocalMemos
 
 /**
  * 发笔记弹层（flomo 的 `activity_input` + `InputCardView`），按截图还原：
@@ -100,6 +106,23 @@ fun FlomoComposerSheet(
 ) {
     val focusRequester = remember { FocusRequester() }
     val text = value.text
+    val memosViewModel = LocalMemos.current
+    val existingTags = memosViewModel.tags.toList()
+    val allMemos = memosViewModel.memos.toList()
+    val mentionLabels = remember(allMemos) {
+        val map = HashMap<String, String>()
+        allMemos.forEach { memo ->
+            val snippet = memo.content.replace(Regex("\\s+"), " ").trim().trimStart('#').take(16)
+                .ifBlank { memo.identifier.takeLast(6) }
+            map[memo.identifier] = snippet
+            memo.remoteId?.takeIf { it.isNotBlank() }?.let { map[it] = snippet }
+        }
+        map
+    }
+    val richTransformation = remember(mentionLabels) { ComposerRichTextTransformation(mentionLabels) }
+    var mentionQuery by remember { mutableStateOf("") }
+    var mentionPickerVisible by remember { mutableStateOf(false) }
+    var tagPanelDismissed by remember { mutableStateOf(false) }
 
     // 撤销 / 重做：自己的一个小历史栈，绑定到这份草稿
     val undoStack = remember { mutableStateListOf<TextFieldValue>() }
@@ -127,6 +150,38 @@ fun FlomoComposerSheet(
         val next = redoStack.removeLastOrNull() ?: return
         undoStack.add(value)
         onValueChange(next)
+    }
+
+    // 光标前正在输入的标签（# 后面的部分），用来驱动标签候选面板
+    val activeTagQuery: String? = remember(value.text, value.selection) {
+        val cursor = value.selection.min.coerceIn(0, value.text.length)
+        val before = value.text.substring(0, cursor)
+        Regex("#([^#\\s]*)$").find(before)?.groupValues?.get(1)
+    }
+    val tagSuggestions = remember(activeTagQuery, existingTags) {
+        val q = activeTagQuery ?: return@remember emptyList()
+        if (existingTags.isEmpty()) emptyList()
+        else existingTags.filter { q.isEmpty() || it.contains(q, ignoreCase = true) }.take(20)
+    }
+    val showTagPanel = !tagPanelDismissed && activeTagQuery != null && tagSuggestions.isNotEmpty()
+
+    fun applyTag(tag: String) {
+        val cursor = value.selection.min.coerceIn(0, value.text.length)
+        val before = value.text.substring(0, cursor)
+        val hash = before.lastIndexOf('#')
+        if (hash >= 0) {
+            val newText = value.text.substring(0, hash) + "#" + tag + " " + value.text.substring(cursor)
+            tagPanelDismissed = true
+            commit(TextFieldValue(newText, TextRange(hash + 1 + tag.length + 1)))
+        } else {
+            tagPanelDismissed = true
+            commit(value.insertAtCursor("#$tag "))
+        }
+    }
+
+    fun insertMention(memo: MemoEntity) {
+        val target = memo.remoteId?.takeIf { it.isNotBlank() } ?: memo.identifier
+        commit(value.insertAtCursor("[[$target]] "))
     }
 
     Column(
@@ -168,12 +223,16 @@ fun FlomoComposerSheet(
             }
             BasicTextField(
                 value = value,
-                onValueChange = ::commit,
+                onValueChange = { updated ->
+                    tagPanelDismissed = false
+                    commit(updated)
+                },
                 textStyle = LocalTextStyle.current.copy(
                     fontSize = 17.sp,
                     lineHeight = 26.sp,
                     color = MaterialTheme.colorScheme.onSurface
                 ),
+                visualTransformation = richTransformation,
                 cursorBrush = SolidColor(ComposerGreen),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -210,17 +269,25 @@ fun FlomoComposerSheet(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            // B：包 **…**
-            FormatBarButton(onClick = { commit(value.wrap("**", "**")) }) {
-                Text(
-                    text = "B",
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color(0xFF323232)
-                )
+            // 第一格：文字背景色（flomo 悬条第一个是底色高亮，不是加粗；加粗在底栏 B）
+            FormatBarButton(onClick = { commit(value.toggleWrap("==", "==")) }) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color(0xFFFFFFB4)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "A",
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Black,
+                        color = Color(0xFF323232),
+                        modifier = Modifier.padding(horizontal = 3.dp)
+                    )
+                }
             }
-            // U：包 <u>…</u>
-            FormatBarButton(onClick = { commit(value.wrap("<u>", "</u>")) }) {
+            // 第二格：下划线（++…++）
+            FormatBarButton(onClick = { commit(value.toggleWrap("++", "++")) }) {
                 Text(
                     text = "U",
                     fontSize = 18.sp,
@@ -230,8 +297,11 @@ fun FlomoComposerSheet(
                 )
             }
             FormatDivider()
-            // @
-            FormatBarButton(onClick = { commit(value.insertAtCursor("@")) }) {
+            // 第三格：@ 关联笔记（弹窗选择/搜索）
+            FormatBarButton(onClick = {
+                mentionQuery = ""
+                mentionPickerVisible = true
+            }) {
                 Text(
                     text = "@",
                     fontSize = 19.sp,
@@ -272,6 +342,39 @@ fun FlomoComposerSheet(
         }
         }
 
+        // 标签候选面板（flomo 点 # 带出已有标签）
+        if (showTagPanel) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .shadow(8.dp, RoundedCornerShape(12.dp), clip = false, ambientColor = Color(0x14000000), spotColor = Color(0x14000000))
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.White)
+                    .border(1.dp, Color(0xFFEFEFEF), RoundedCornerShape(12.dp))
+            ) {
+                LazyColumn(modifier = Modifier.heightIn(max = 208.dp)) {
+                    items(tagSuggestions, key = { it }) { tag ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { applyTag(tag) }
+                                .padding(horizontal = 16.dp, vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "# $tag",
+                                fontSize = 15.sp,
+                                color = Color(0xFF454545),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(6.dp))
 
         // 底部工具条
@@ -293,6 +396,77 @@ fun FlomoComposerSheet(
     LaunchedEffect(Unit) {
         delay(200)
         focusRequester.requestFocus()
+    }
+
+    if (mentionPickerVisible) {
+        val candidates = remember(mentionQuery, allMemos) {
+            val q = mentionQuery.trim()
+            allMemos.asSequence()
+                .filter { q.isEmpty() || it.content.contains(q, ignoreCase = true) }
+                .take(30)
+                .toList()
+        }
+        AlertDialog(
+            onDismissRequest = { mentionPickerVisible = false },
+            containerColor = Color.White,
+            title = { Text(text = stringResource(R.string.composer_mention_title), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color(0xFF2E2E2E)) },
+            text = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedTextField(
+                        value = mentionQuery,
+                        onValueChange = { mentionQuery = it },
+                        placeholder = { Text(stringResource(R.string.composer_mention_search)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    if (candidates.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.search_no_result),
+                            fontSize = 13.sp,
+                            color = Color(0xFF9D9D9D),
+                            modifier = Modifier.padding(vertical = 12.dp)
+                        )
+                    }
+                    LazyColumn(modifier = Modifier.heightIn(max = 300.dp)) {
+                        items(candidates, key = { it.identifier }) { memo ->
+                            val snippet = memo.content.replace(Regex("\\s+"), " ").trim().take(40)
+                                .ifBlank { memo.identifier }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        insertMention(memo)
+                                        mentionPickerVisible = false
+                                    }
+                                    .padding(vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = memo.date.toString().take(10),
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF9D9D9D)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = snippet,
+                                    fontSize = 14.sp,
+                                    color = Color(0xFF323232),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { mentionPickerVisible = false }) {
+                    Text(text = stringResource(R.string.cancel), color = Color(0xFF9D9D9D))
+                }
+            }
+        )
     }
 }
 
@@ -355,10 +529,10 @@ private fun ComposerBottomBar(
 
         ToolbarDivider()
 
-        // B
+        // B（所见即所得加粗：底层仍写 **…**，输入框里直接渲染成粗体）
         ComposerTool(
             contentDescription = stringResource(R.string.composer_bold),
-            onClick = { commit(value.wrap("**", "**")) }
+            onClick = { commit(value.toggleWrap("**", "**")) }
         ) {
             // flomo 真机 B 墨迹 46×56px（13×16dp），比原来的 19sp 再大一档
             Text(
@@ -638,6 +812,49 @@ private fun TextFieldValue.wrap(prefix: String, suffix: String): TextFieldValue 
     val cursor = if (selected.isEmpty()) start + prefix.length
     else start + prefix.length + selected.length + suffix.length
     return TextFieldValue(newText, TextRange(cursor))
+}
+
+/** 所见即所得开关：选区已被前后标记包住就取消，否则包上（B / U / 底色）。 */
+private fun TextFieldValue.toggleWrap(prefix: String, suffix: String): TextFieldValue {
+    var start = selection.min.coerceIn(0, text.length)
+    var end = selection.max.coerceIn(0, text.length)
+    if (start == end && text.isNotEmpty()) {
+        // 没有选区时：像 flomo 那样把光标所在的词直接变粗/变下划线/加底色，
+        // 而不是插一对空的 `****`（空标记在输入法下容易把光标顶到标记外面）。
+        val wordChar = { c: Char -> !c.isWhitespace() && c != '#' && c != '*' && c != '+' && c != '=' && c != '[' && c != ']' }
+        var ws = start
+        while (ws > 0 && wordChar(text[ws - 1])) ws--
+        var we = end
+        while (we < text.length && wordChar(text[we])) we++
+        if (we > ws) {
+            start = ws
+            end = we
+        }
+    }
+    val selected = text.substring(start, end)
+    // 选区自身带着标记 → 去掉
+    if (selected.length >= prefix.length + suffix.length &&
+        selected.startsWith(prefix) && selected.endsWith(suffix)
+    ) {
+        val inner = selected.substring(prefix.length, selected.length - suffix.length)
+        val newText = text.replaceRange(start, end, inner)
+        return TextFieldValue(newText, TextRange(start, start + inner.length))
+    }
+    // 选区外面已经有标记 → 去掉
+    if (start >= prefix.length && end + suffix.length <= text.length &&
+        text.regionMatches(start - prefix.length, prefix, 0, prefix.length) &&
+        text.regionMatches(end, suffix, 0, suffix.length)
+    ) {
+        val newText = text.removeRange(end, end + suffix.length).removeRange(start - prefix.length, start)
+        return TextFieldValue(newText, TextRange(start - prefix.length, end - prefix.length))
+    }
+    val newText = text.replaceRange(start, end, prefix + selected + suffix)
+    val selection = if (selected.isEmpty()) {
+        TextRange(start + prefix.length)
+    } else {
+        TextRange(start + prefix.length, start + prefix.length + selected.length)
+    }
+    return TextFieldValue(newText, selection)
 }
 
 /** 在当前行首加 / 去掉一个行前缀（列表、待办、引用）。 */

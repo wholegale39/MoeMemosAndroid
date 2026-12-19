@@ -83,6 +83,18 @@ fun extractCustomTags(markdownText: String): Set<String> {
  */
 private val memoLinkPattern = Regex("\\[\\[([^\\]\\n]+)\\]\\]")
 
+/** 发笔记格式条写出的下划线与文字背景色（flomo 风格的所见即所得，渲染时隐藏标记本身）。 */
+private val underlineLinkPattern = Regex("\\+\\+([^+\\n]+?)\\+\\+")
+private val highlightLinkPattern = Regex("==([^=\\n]+?)==")
+
+internal fun findUnderlineMatches(text: String): Sequence<MatchResult> {
+    return underlineLinkPattern.findAll(text)
+}
+
+internal fun findHighlightMatches(text: String): Sequence<MatchResult> {
+    return highlightLinkPattern.findAll(text)
+}
+
 internal fun findMemoLinkMatches(text: String): Sequence<MatchResult> {
     return memoLinkPattern.findAll(text)
 }

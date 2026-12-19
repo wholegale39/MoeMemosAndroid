@@ -306,9 +306,21 @@ fun SettingsPage(
                 }
             }
 
-            // 4) 偏好：偏好设置（子页：字体大小/编辑手势/每日回顾/首页开关）、AI 设置、应用锁
+            // 4) 账号与密码 / 偏好设置 / AI 设置 / 应用锁（对齐 flomo 主设置第四张卡）
             item {
                 SettingCard {
+                    SettingRow(
+                        title = R.string.account_password.string,
+                        iconRes = R.drawable.flomo_ic_setting_account,
+                        onClick = {
+                            val account = currentAccount
+                            if (account == null) {
+                                navController.navigate(RouteName.ADD_ACCOUNT)
+                            } else {
+                                navController.navigate("${RouteName.ACCOUNT}?accountKey=${account.accountKey()}")
+                            }
+                        }
+                    )
                     SettingRow(
                         title = R.string.preferences.string,
                         iconRes = R.drawable.flomo_ic_setting_setting,
@@ -322,11 +334,6 @@ fun SettingsPage(
                     val appLockToggleEnabled = appLockSupported || settings.appLockEnabled
                     SettingRow(
                         title = R.string.app_lock.string,
-                        subtitle = if (appLockSupported) {
-                            R.string.app_lock_summary.string
-                        } else {
-                            R.string.app_lock_unavailable_short.string
-                        },
                         icon = Icons.Filled.Lock,
                         trailingContent = {
                             Switch(

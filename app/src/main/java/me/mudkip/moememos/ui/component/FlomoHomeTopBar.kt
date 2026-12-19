@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Text
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
@@ -21,8 +22,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -51,8 +57,11 @@ fun FlomoHomeTopBar(
     modifier: Modifier = Modifier,
     title: String? = null,
     onTitleClick: (() -> Unit)? = null,
+    // flomo 点标题（memos ⌄）弹下拉菜单：排序方式 / 笔记来源。dismiss 用来关菜单。
+    titleMenu: (@Composable (dismiss: () -> Unit) -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
+    var titleMenuExpanded by remember { mutableStateOf(false) }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -83,29 +92,50 @@ fun FlomoHomeTopBar(
         }
 
         if (title != null) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(enabled = onTitleClick != null) { onTitleClick?.invoke() }
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = title,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (onTitleClick != null) {
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        painter = painterResource(R.drawable.flomo_ic_chevron_down),
-                        contentDescription = null,
-                        modifier = Modifier.size(12.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+            Box {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(enabled = onTitleClick != null || titleMenu != null) {
+                            if (titleMenu != null) {
+                                titleMenuExpanded = true
+                            } else {
+                                onTitleClick?.invoke()
+                            }
+                        }
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = title,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    if (onTitleClick != null || titleMenu != null) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(
+                            painter = painterResource(R.drawable.flomo_ic_chevron_down),
+                            contentDescription = null,
+                            modifier = Modifier.size(12.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                if (titleMenu != null) {
+                    DropdownMenu(
+                        expanded = titleMenuExpanded,
+                        onDismissRequest = { titleMenuExpanded = false },
+                        modifier = Modifier
+                            .width(272.dp)
+                            .clip(RoundedCornerShape(14.dp)),
+                        containerColor = Color.White,
+                        shape = RoundedCornerShape(14.dp),
+                    ) {
+                        titleMenu { titleMenuExpanded = false }
+                    }
                 }
             }
         }

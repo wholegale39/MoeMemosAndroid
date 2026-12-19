@@ -5,6 +5,21 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import me.mudkip.moememos.ext.memoSourceLabelRes
+import me.mudkip.moememos.ext.recordMemoSource
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerState
@@ -80,8 +95,10 @@ fun MemosHomePage(
 
     var syncAlert by remember { mutableStateOf<HomeSyncAlert?>(null) }
     val context = LocalContext.current
-    // 偏好设置里的两个首页开关：首页显示输入框 / 首页快捷入口
+    // 偏好设置里的首页开关 / 来源显示 / 排序 / 来源筛选
     val appSettings by context.settingsDataStore.data.collectAsState(initial = me.mudkip.moememos.data.model.Settings())
+    var showSortDialog by remember { mutableStateOf(false) }
+    var showSourceFilterDialog by remember { mutableStateOf(false) }
 
     // 发笔记弹层。flomo 的入口是「底部弹层」而不是整屏编辑页：
     // 弹层只处理一句纯文本 + 图片/视频/附件（工具条四个入口）。
@@ -103,11 +120,13 @@ fun MemosHomePage(
     // 会员那个入口（freeMembershipRedDot）这个 app 没有对应能力，去掉了。
     // flomo 5.7.0 首页真机三枚胶囊均无红点（每日回顾那枚只是试用标记，
     // 普通账号不显示）；这里也不画点，保持胶囊宽度 110dp 与原版一致。
-    val entries = listOf(
-        FlomoFeatureEntry(R.string.insight_title.string, R.drawable.flomo_ic_scroll_insight),
-        FlomoFeatureEntry(R.string.daily_review.string, R.drawable.flomo_ic_scroll_review),
-        FlomoFeatureEntry(R.string.random_walk.string, R.drawable.flomo_icon_random_walk),
-    )
+    val entries = buildList {
+        if (appSettings.homeShowInsightEntry) {
+            add(FlomoFeatureEntry(R.string.insight_title.string, R.drawable.flomo_ic_scroll_insight))
+        }
+        add(FlomoFeatureEntry(R.string.daily_review.string, R.drawable.flomo_ic_scroll_review))
+        add(FlomoFeatureEntry(R.string.random_walk.string, R.drawable.flomo_icon_random_walk))
+    }
 
     suspend fun requestManualSync() {
         when (val result = memosViewModel.refreshMemos()) {
@@ -138,11 +157,17 @@ fun MemosHomePage(
         if (uris.isEmpty()) return
         uploadsInFlight += uris.size
         scope.launch {
-            uris.take(MaxHomeAttachments).forEach { uri ->
-                val mime = context.contentResolver.getType(uri) ?: "application/octet-stream"
-                val name = queryDisplayName(context, uri)
+            uris.take(MaxHomeAttachments).forEach { originalUri ->
+                val mime = context.contentResolver.getType(originalUri) ?: "application/octet-stream"
+                val name = queryDisplayName(context, originalUri)
                     ?: "attachment_${System.currentTimeMillis()}"
-                when (val result = memosViewModel.uploadAttachment(name, mime, uri)) {
+                // 相机原图先压缩（长边 2048、JPEG 86、EXIF 摆正）再上传：拍完照能马上看到附件。
+                val uploadUri = if (mime.startsWith("image/")) {
+                    me.mudkip.moememos.util.compressImageForUpload(context, originalUri)
+                } else {
+                    originalUri
+                }
+                when (val result = memosViewModel.uploadAttachment(name, mime, uploadUri)) {
                     is ApiResponse.Success -> pendingResources.add(result.data)
                     else -> syncAlert = HomeSyncAlert.Failed(
                         R.string.composer_upload_failed.string.format(result.getErrorMessage())
@@ -186,7 +211,91 @@ fun MemosHomePage(
                     onSearchClick = { navController.navigate(RouteName.SEARCH) },
                     // 顶栏名字固定显示 memos（跟侧边栏一致，不再回退成 Moe Memos）
                     title = "memos",
-                    onTitleClick = { rootNavController.navigate(RouteName.ACCOUNT) },
+                    // flomo 点「flomo ⌄」弹菜单：排序方式 / 笔记来源（下拉小三角）
+                    titleMenu = { dismiss ->
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(
+                                        text = R.string.home_menu_sort.string,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color(0xFF2E2E2E)
+                                    )
+                                    Text(
+                                        text = if (appSettings.memoSortOrder == 0) {
+                                            R.string.home_menu_sort_newest.string
+                                        } else {
+                                            R.string.home_menu_sort_oldest.string
+                                        },
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF9D9D9D)
+                                    )
+                                }
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.flomo_ic_main_op_sort),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = Color(0xFF2E2E2E)
+                                )
+                            },
+                            trailingIcon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.flomo_ic_arrow_right),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = Color(0xFFB5B5B5)
+                                )
+                            },
+                            onClick = {
+                                dismiss()
+                                showSortDialog = true
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(
+                                        text = R.string.home_menu_source.string,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color(0xFF2E2E2E)
+                                    )
+                                    Text(
+                                        text = if (appSettings.memoSourceFilter == "all") {
+                                            R.string.home_menu_source_all.string
+                                        } else {
+                                            stringResource(memoSourceLabelRes(appSettings.memoSourceFilter))
+                                        },
+                                        fontSize = 12.sp,
+                                        color = Color(0xFF9D9D9D)
+                                    )
+                                }
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.flomo_ic_tune),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = Color(0xFF2E2E2E)
+                                )
+                            },
+                            trailingIcon = {
+                                Icon(
+                                    painter = painterResource(R.drawable.flomo_ic_arrow_right),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = Color(0xFFB5B5B5)
+                                )
+                            },
+                            onClick = {
+                                dismiss()
+                                showSourceFilterDialog = true
+                            }
+                        )
+                    },
                     // flomo 顶栏右侧只有一枚搜索。这里也不放同步按钮：
                     // 同步仍然可用（下拉刷新 + 详情页），但不在标题行抢位置。
                 )
@@ -194,9 +303,9 @@ fun MemosHomePage(
                     FlomoFeatureBar(
                         entries = entries,
                         onEntryClick = { index ->
-                            when (index) {
-                                0 -> navController.navigate(RouteName.AI_INSIGHT)
-                                1 -> {
+                            when (entries.getOrNull(index)?.iconRes) {
+                                R.drawable.flomo_ic_scroll_insight -> navController.navigate(RouteName.AI_INSIGHT)
+                                R.drawable.flomo_ic_scroll_review -> {
                                     FlomoReviewMarks.markReviewedToday(context)
                                     navController.navigate(RouteName.DAILY_REVIEW)
                                 }
@@ -228,6 +337,8 @@ fun MemosHomePage(
                 contentPadding = innerPadding,
                 additionalBottomPadding = if (appSettings.homeShowInputBar) MemoListComposerAvoidancePadding else 0.dp,
                 typeFilter = SearchTypeFilter.ALL,
+                sortOrder = appSettings.memoSortOrder,
+                sourceFilter = appSettings.memoSourceFilter,
                 // flomo 卡片自带时间戳，列表里没有「今天 / 昨天」分隔条
                 showDayHeaders = false,
                 onRefresh = { requestManualSync() },
@@ -301,7 +412,10 @@ fun MemosHomePage(
                         scope.launch {
                             val tags = extractCustomTags(content).toList()
                             val resources = pendingResources.toList()
-                            memosViewModel.createMemo(content, tags, resources)
+                            val created = memosViewModel.createMemo(content, tags, resources)
+                            if (created is ApiResponse.Success) {
+                                context.recordMemoSource(created.data.identifier, "composer")
+                            }
                             composerSending = false
                             composerText = TextFieldValue()
                             pendingResources.clear()
@@ -380,8 +494,11 @@ fun MemosHomePage(
                                 voice.file.delete()
                                 if (created !is ApiResponse.Success) {
                                     syncAlert = HomeSyncAlert.Failed(created.getErrorMessage())
-                                } else if (pendingResources.isNotEmpty() ||
-                                    composerText.text.isNotBlank()
+                                } else {
+                                    context.recordMemoSource(created.data.identifier, "voice")
+                                }
+                                if (created is ApiResponse.Success && (pendingResources.isNotEmpty() ||
+                                        composerText.text.isNotBlank())
                                 ) {
                                     showComposer = true
                                 }
@@ -427,12 +544,75 @@ fun MemosHomePage(
             )
         }
     }
+
+    if (showSortDialog) {
+        AlertDialog(
+            onDismissRequest = { showSortDialog = false },
+            containerColor = Color.White,
+            title = { Text(R.string.home_menu_sort.string, fontWeight = FontWeight.Bold, color = Color(0xFF2E2E2E)) },
+            text = {
+                Column {
+                    listOf(
+                        0 to R.string.home_menu_sort_newest,
+                        1 to R.string.home_menu_sort_oldest
+                    ).forEach { (value, label) ->
+                        TextButton(
+                            onClick = {
+                                showSortDialog = false
+                                scope.launch {
+                                    context.settingsDataStore.updateData { it.copy(memoSortOrder = value) }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = label.string,
+                                color = if (appSettings.memoSortOrder == value) Color(0xFF30CF79) else Color(0xFF2E2E2E),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSortDialog = false }) { Text(R.string.close.string) }
+            }
+        )
+    }
+
+    if (showSourceFilterDialog) {
+        AlertDialog(
+            onDismissRequest = { showSourceFilterDialog = false },
+            containerColor = Color.White,
+            title = { Text(R.string.home_menu_source.string, fontWeight = FontWeight.Bold, color = Color(0xFF2E2E2E)) },
+            text = {
+                Column {
+                    listOf("all", "composer", "voice", "editor", "quick", "remote").forEach { code ->
+                        TextButton(
+                            onClick = {
+                                showSourceFilterDialog = false
+                                scope.launch {
+                                    context.settingsDataStore.updateData { it.copy(memoSourceFilter = code) }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = if (code == "all") stringResource(R.string.home_menu_source_all) else stringResource(memoSourceLabelRes(code)),
+                                color = if (appSettings.memoSourceFilter == code) Color(0xFF30CF79) else Color(0xFF2E2E2E),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSourceFilterDialog = false }) { Text(R.string.close.string) }
+            }
+        )
+    }
 }
 
-/**
- * 输入条本身已经由 Scaffold 的 bottomBar 让出了高度，这里只补一点呼吸感，
- * 免得最后一条笔记紧贴着浮起的卡片。
- */
 private val MemoListComposerAvoidancePadding = 8.dp
 
 private sealed class HomeSyncAlert {

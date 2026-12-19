@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -53,6 +54,7 @@ import me.mudkip.moememos.R
 import me.mudkip.moememos.data.model.MemoEditGesture
 import me.mudkip.moememos.data.model.Settings
 import me.mudkip.moememos.data.model.UserSettings
+import me.mudkip.moememos.ext.memoSourceLabelRes
 import me.mudkip.moememos.ext.popBackStackIfLifecycleIsResumed
 import me.mudkip.moememos.ext.settingsDataStore
 import me.mudkip.moememos.ext.string
@@ -70,6 +72,12 @@ private enum class FontSizeOption(val scale: Float, val labelRes: Int) {
     Standard(PrefFontStandard, R.string.pref_font_standard),
     Large(PrefFontLarge, R.string.pref_font_large),
     XLarge(PrefFontXLarge, R.string.pref_font_xlarge),
+}
+
+private enum class LineHeightOption(val scale: Float, val labelRes: Int) {
+    Compact(0.88f, R.string.pref_line_compact),
+    Classic(1f, R.string.pref_line_classic),
+    Loose(1.16f, R.string.pref_line_loose),
 }
 
 @Composable
@@ -91,6 +99,8 @@ fun PreferencesPage(
 
     var showEditGestureDialog by remember { mutableStateOf(false) }
     var showFontSizeDialog by remember { mutableStateOf(false) }
+    var showLineHeightDialog by remember { mutableStateOf(false) }
+    var showSourceDialog by remember { mutableStateOf(false) }
     var showDailyReviewTimeDialog by remember { mutableStateOf(false) }
 
     fun updateCurrentUserSettings(transform: (UserSettings) -> UserSettings) {
@@ -147,6 +157,9 @@ fun PreferencesPage(
     val currentFontOption = FontSizeOption.entries.minByOrNull {
         kotlin.math.abs(it.scale - settings.memoFontScale)
     } ?: FontSizeOption.Standard
+    val currentLineHeightOption = LineHeightOption.entries.minByOrNull {
+        kotlin.math.abs(it.scale - settings.memoLineHeightScale)
+    } ?: LineHeightOption.Classic
 
     Scaffold(
         containerColor = SettingBg,
@@ -173,6 +186,12 @@ fun PreferencesPage(
                         trailingText = currentFontOption.labelRes.string,
                         trailingTextSize = 15.sp,
                         onClick = { showFontSizeDialog = true }
+                    )
+                    SettingRow(
+                        title = R.string.pref_line_height.string,
+                        trailingText = currentLineHeightOption.labelRes.string,
+                        trailingTextSize = 15.sp,
+                        onClick = { showLineHeightDialog = true }
                     )
                     SettingRow(
                         title = R.string.edit_gesture.string,
@@ -248,6 +267,32 @@ fun PreferencesPage(
                         onClick = {
                             updateGlobalSettings { it.copy(homeShowShortcuts = !it.homeShowShortcuts) }
                         }
+                    )
+                    SettingRow(
+                        title = R.string.pref_home_insight_entry.string,
+                        trailingContent = {
+                            Switch(
+                                checked = settings.homeShowInsightEntry,
+                                onCheckedChange = null,
+                                colors = switchColors
+                            )
+                        },
+                        showChevron = false,
+                        onClick = {
+                            updateGlobalSettings { it.copy(homeShowInsightEntry = !it.homeShowInsightEntry) }
+                        }
+                    )
+                }
+            }
+
+            // 卡片 3：显示笔记来源（不显示 / 显示）
+            item {
+                SettingCard {
+                    SettingRow(
+                        title = R.string.pref_show_source.string,
+                        trailingText = (if (settings.showMemoSource) R.string.pref_source_on else R.string.pref_source_off).string,
+                        trailingTextSize = 15.sp,
+                        onClick = { showSourceDialog = true }
                     )
                 }
             }
@@ -360,6 +405,69 @@ fun PreferencesPage(
             }
         )
     }
+
+    if (showLineHeightDialog) {
+        AlertDialog(
+            onDismissRequest = { showLineHeightDialog = false },
+            containerColor = Color.White,
+            title = { Text(R.string.pref_line_height.string) },
+            text = {
+                LazyColumn {
+                    LineHeightOption.entries.forEach { option ->
+                        item {
+                            TextButton(
+                                onClick = {
+                                    showLineHeightDialog = false
+                                    updateGlobalSettings { it.copy(memoLineHeightScale = option.scale) }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = option.labelRes.string,
+                                    color = if (option == currentLineHeightOption) SettingGreen else SettingInk,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showLineHeightDialog = false }) { Text(R.string.close.string) }
+            }
+        )
+    }
+
+    if (showSourceDialog) {
+        AlertDialog(
+            onDismissRequest = { showSourceDialog = false },
+            containerColor = Color.White,
+            title = { Text(R.string.pref_show_source.string) },
+            text = {
+                Column {
+                    listOf(false to R.string.pref_source_off, true to R.string.pref_source_on).forEach { (value, label) ->
+                        TextButton(
+                            onClick = {
+                                showSourceDialog = false
+                                updateGlobalSettings { it.copy(showMemoSource = value) }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = label.string,
+                                color = if (settings.showMemoSource == value) SettingGreen else SettingInk,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSourceDialog = false }) { Text(R.string.close.string) }
+            }
+        )
+    }
+
 }
 
 /** flomo 偏好设置顶栏：左上角返回箭头「‹」+ 标题，与总设置页同高 44dp、同底色。 */

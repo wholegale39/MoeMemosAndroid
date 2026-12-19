@@ -25,6 +25,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -41,6 +42,8 @@ import com.mikepenz.markdown.model.markdownAnnotatorConfig
 import com.mikepenz.markdown.model.rememberMarkdownState
 import com.mikepenz.markdown.utils.getUnescapedTextInNode
 import me.mudkip.moememos.util.findCustomTagMatches
+import me.mudkip.moememos.util.findHighlightMatches
+import me.mudkip.moememos.util.findUnderlineMatches
 import me.mudkip.moememos.util.findMemoLinkMatches
 import me.mudkip.moememos.util.getCustomTagName
 import me.mudkip.moememos.util.getMemoLinkTarget
@@ -169,13 +172,19 @@ fun Markdown(
                     val source = child.getUnescapedTextInNode(content)
                     val tagMatches = findCustomTagMatches(source).toList()
                     val memoMatches = findMemoLinkMatches(source).toList()
-                    if (tagMatches.isEmpty() && memoMatches.isEmpty()) {
+                    val underlineMatches = findUnderlineMatches(source).toList()
+                    val highlightMatches = findHighlightMatches(source).toList()
+                    if (tagMatches.isEmpty() && memoMatches.isEmpty() &&
+                        underlineMatches.isEmpty() && highlightMatches.isEmpty()
+                    ) {
                         return@markdownAnnotator false
                     }
 
                     val spans = buildList {
                         tagMatches.forEach { add(LinkSpan(it.range.first, it.range.last, SpanKind.TAG, it)) }
                         memoMatches.forEach { add(LinkSpan(it.range.first, it.range.last, SpanKind.MEMO, it)) }
+                        underlineMatches.forEach { add(LinkSpan(it.range.first, it.range.last, SpanKind.UNDERLINE, it)) }
+                        highlightMatches.forEach { add(LinkSpan(it.range.first, it.range.last, SpanKind.HIGHLIGHT, it)) }
                     }.sortedBy { it.start }
 
                     var cursor = 0
@@ -184,6 +193,16 @@ fun Markdown(
                             append(source.substring(cursor, span.start))
                         }
                         when (span.kind) {
+                            SpanKind.UNDERLINE -> {
+                                withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
+                                    append(span.match.groupValues[1])
+                                }
+                            }
+                            SpanKind.HIGHLIGHT -> {
+                                withStyle(SpanStyle(background = Color(0xFFFFFFB4))) {
+                                    append(span.match.groupValues[1])
+                                }
+                            }
                             SpanKind.TAG -> {
                                 val tagRaw = getCustomTagName(span.match)
                                 withLink(
@@ -268,4 +287,4 @@ private fun resolveMarkdownImageLink(link: String, imageBaseUrl: String?): Strin
 private const val TAG_LINK_PREFIX = "moememos://tag/"
 private const val MEMO_LINK_PREFIX = "moememos://memo/"
 
-private enum class SpanKind { TAG, MEMO }
+private enum class SpanKind { TAG, MEMO, UNDERLINE, HIGHLIGHT }

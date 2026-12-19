@@ -14,6 +14,7 @@ import com.skydoves.sandwich.ApiResponse
 import com.skydoves.sandwich.suspendOnSuccess
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -307,7 +308,9 @@ class MemosViewModel @Inject constructor(
         filename: String,
         mimeType: String,
         uri: Uri,
-    ): ApiResponse<ResourceEntity> = withContext(viewModelScope.coroutineContext) {
+    ): ApiResponse<ResourceEntity> = withContext(Dispatchers.IO) {
+        // 文件复制 + 上传都别占主线程（以前用 viewModelScope 的 Main.immediate 上下文，
+        // 相机原图落盘/上传会把首页和弹层卡住）。
         memoService.getRepository().createResource(
             filename = filename,
             type = mimeType.toMediaTypeOrNull(),

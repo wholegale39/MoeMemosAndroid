@@ -21,6 +21,7 @@ import me.mudkip.moememos.data.local.entity.MemoEntity
 import me.mudkip.moememos.data.local.entity.ResourceEntity
 import me.mudkip.moememos.data.model.MemoVisibility
 import me.mudkip.moememos.data.service.MemoService
+import me.mudkip.moememos.ext.recordMemoSource
 import me.mudkip.moememos.ext.settingsDataStore
 import me.mudkip.moememos.widget.WidgetUpdater
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -43,6 +44,7 @@ class MemoInputViewModel @Inject constructor(
         // Update widgets when a new memo is created
         response.suspendOnSuccess {
             WidgetUpdater.updateWidgets(getApplication())
+            context.recordMemoSource(data.identifier, "editor")
         }
         response
     }
