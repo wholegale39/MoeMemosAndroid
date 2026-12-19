@@ -512,4 +512,13 @@
     <string name="setting_footer_2">Your memos stay on your own server</string>
     <string name="setting_footer_3" translatable="false">MoeMemos · an open-source Memos client</string>
     <string name="setting_local_only">Stored on this device only</string>
+
+    <!-- 偏好设置子页（对齐 flomo 5.7.1 PreferenceSettingActivity） -->
+    <string name="pref_font_size">Font size</string>
+    <string name="pref_font_standard">Standard</string>
+    <string name="pref_font_large">Large</string>
+    <string name="pref_font_xlarge">Extra large</string>
+    <string name="pref_home_input_bar">Show input bar on home</string>
+    <string name="pref_home_shortcuts">Show shortcuts on home</string>
+    <string name="archive_empty_hint">Tap … on a memo and choose Archive to file it here. Archived memos stay out of the home list.</string>
 </resources>

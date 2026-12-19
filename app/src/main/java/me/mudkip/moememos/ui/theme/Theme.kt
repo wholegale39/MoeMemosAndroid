@@ -95,6 +95,8 @@ fun MoeMemosTheme(
         // 关掉动态取色：Android 12+ 默认会用壁纸取色，把我们自己的绿色方案整个覆盖掉，
         // 那就完全看不出 flomo 的调性了。想要壁纸取色的用户可以在设置里另开。
         dynamicColor: Boolean = false,
+        // 偏好设置里的「字体大小」：只缩放笔记正文用的 bodyLarge/bodyMedium，标题和按钮不动。
+        bodyFontScale: Float = 1f,
         content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -122,9 +124,23 @@ fun MoeMemosTheme(
         }
     }
 
+    val typography = if (bodyFontScale == 1f) {
+        Typography
+    } else {
+        Typography.copy(
+            bodyLarge = Typography.bodyLarge.copy(
+                fontSize = Typography.bodyLarge.fontSize * bodyFontScale,
+                lineHeight = Typography.bodyLarge.lineHeight * bodyFontScale,
+            ),
+            bodyMedium = Typography.bodyMedium.copy(
+                fontSize = Typography.bodyMedium.fontSize * bodyFontScale,
+                lineHeight = Typography.bodyMedium.lineHeight * bodyFontScale,
+            ),
+        )
+    }
     MaterialTheme(
             colorScheme = colorScheme,
-            typography = Typography,
+            typography = typography,
             content = content
     )
 }

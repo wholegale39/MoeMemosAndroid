@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
@@ -99,9 +98,7 @@ fun SettingsPage(
     val appLockSupported = remember(context, AppLockSession.foregroundGeneration) {
         AppLockAuthenticator.canAuthenticate(context)
     }
-    var showEditGestureDialog by remember { mutableStateOf(false) }
     var showAiSettingsDialog by remember { mutableStateOf(false) }
-    var showDailyReviewTimeDialog by remember { mutableStateOf(false) }
     var showSignOutDialog by remember { mutableStateOf(false) }
 
     // 版本号照 flomo 设置页最后一行那样写在「检查更新」右侧
@@ -122,55 +119,6 @@ fun SettingsPage(
             context.settingsDataStore.updateData { existingSettings ->
                 existingSettings.copy(appLockEnabled = enabled)
             }
-        }
-    }
-
-    val currentEditGesture = settings.usersList
-        .firstOrNull { it.accountKey == settings.currentUser }
-        ?.settings
-        ?.editGesture
-        ?: MemoEditGesture.NONE
-
-    val currentUserSettings = settings.usersList
-        .firstOrNull { it.accountKey == settings.currentUser }
-        ?.settings
-    val dailyReviewEnabled = currentUserSettings?.dailyReviewReminderEnabled ?: false
-    val dailyReviewHour = currentUserSettings?.dailyReviewReminderHour ?: 21
-    val dailyReviewMinute = currentUserSettings?.dailyReviewReminderMinute ?: 0
-
-    fun updateCurrentUserSettings(transform: (UserSettings) -> UserSettings) {
-        scope.launch(Dispatchers.IO) {
-            context.settingsDataStore.updateData { existingSettings ->
-                val userIndex = existingSettings.usersList.indexOfFirst { user ->
-                    user.accountKey == existingSettings.currentUser
-                }
-                if (userIndex == -1) {
-                    return@updateData existingSettings
-                }
-                val users = existingSettings.usersList.toMutableList()
-                users[userIndex] = users[userIndex].copy(
-                    settings = transform(users[userIndex].settings)
-                )
-                existingSettings.copy(usersList = users)
-            }
-        }
-    }
-
-    fun setDailyReviewReminderEnabled(enabled: Boolean) {
-        updateCurrentUserSettings { it.copy(dailyReviewReminderEnabled = enabled) }
-        if (enabled) {
-            DailyReviewNotifier.createChannel(context)
-            DailyReviewReminderScheduler.scheduleNext(context, dailyReviewHour, dailyReviewMinute)
-        } else {
-            DailyReviewReminderScheduler.cancel(context)
-        }
-    }
-
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            setDailyReviewReminderEnabled(true)
         }
     }
 
@@ -358,52 +306,14 @@ fun SettingsPage(
                 }
             }
 
-            // 4) 偏好设置：编辑手势 / 每日回顾提醒（+提醒时间）/ AI 设置 / 应用锁
+            // 4) 偏好：偏好设置（子页：字体大小/编辑手势/每日回顾/首页开关）、AI 设置、应用锁
             item {
                 SettingCard {
                     SettingRow(
-                        title = R.string.edit_gesture.string,
+                        title = R.string.preferences.string,
                         iconRes = R.drawable.flomo_ic_setting_setting,
-                        trailingText = currentEditGesture.titleResource.string,
-                        onClick = { showEditGestureDialog = true }
+                        onClick = { navController.navigate(RouteName.PREFERENCES) }
                     )
-                    SettingRow(
-                        title = R.string.daily_review_reminder.string,
-                        subtitle = R.string.daily_review_reminder_summary.string,
-                        iconRes = R.drawable.flomo_icon_review,
-                        trailingContent = {
-                            Switch(
-                                checked = dailyReviewEnabled,
-                                onCheckedChange = null,
-                                colors = switchColors
-                            )
-                        },
-                        showChevron = false,
-                        onClick = {
-                            if (dailyReviewEnabled) {
-                                setDailyReviewReminderEnabled(false)
-                            } else {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    setDailyReviewReminderEnabled(true)
-                                }
-                            }
-                        }
-                    )
-                    if (dailyReviewEnabled) {
-                        SettingRow(
-                            title = R.string.daily_review_reminder_time.string,
-                            iconRes = R.drawable.flomo_ic_clock_16,
-                            trailingText = String.format(
-                                java.util.Locale.getDefault(),
-                                "%02d:%02d",
-                                dailyReviewHour,
-                                dailyReviewMinute
-                            ),
-                            onClick = { showDailyReviewTimeDialog = true }
-                        )
-                    }
                     SettingRow(
                         title = R.string.ai_settings.string,
                         iconRes = R.drawable.flomo_ic_setting_ai,
@@ -451,13 +361,6 @@ fun SettingsPage(
                         icon = Icons.Filled.Folder,
                         onClick = { navController.navigate(RouteName.RESOURCE) }
                     )
-                    if (currentAccount !is Account.Local) {
-                        SettingRow(
-                            title = R.string.explore.string,
-                            icon = Icons.Filled.Explore,
-                            onClick = { navController.navigate(RouteName.EXPLORE) }
-                        )
-                    }
                 }
             }
 
@@ -556,79 +459,9 @@ fun SettingsPage(
         }
     }
 
-    if (showEditGestureDialog) {
-        AlertDialog(
-            onDismissRequest = { showEditGestureDialog = false },
-            containerColor = Color.White,
-            title = { Text(R.string.edit_gesture.string) },
-            text = {
-                LazyColumn {
-                    items(MemoEditGesture.entries.size) { index ->
-                        val gesture = MemoEditGesture.entries[index]
-                        TextButton(
-                            onClick = {
-                                showEditGestureDialog = false
-                                scope.launch(Dispatchers.IO) {
-                                    context.settingsDataStore.updateData { existingSettings ->
-                                        val userIndex = existingSettings.usersList.indexOfFirst { user ->
-                                            user.accountKey == existingSettings.currentUser
-                                        }
-                                        if (userIndex == -1) {
-                                            return@updateData existingSettings
-                                        }
-                                        val users = existingSettings.usersList.toMutableList()
-                                        val user = users[userIndex]
-                                        users[userIndex] = user.copy(
-                                            settings = user.settings.copy(editGesture = gesture)
-                                        )
-                                        existingSettings.copy(usersList = users)
-                                    }
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = gesture.titleResource.string,
-                                color = if (gesture == currentEditGesture) {
-                                    SettingGreen
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showEditGestureDialog = false }) {
-                    Text(R.string.close.string)
-                }
-            }
-        )
-    }
-
     if (showAiSettingsDialog) {
         AiSettingsDialog(
             onDismiss = { showAiSettingsDialog = false },
-        )
-    }
-
-    if (showDailyReviewTimeDialog) {
-        DailyReviewTimeDialog(
-            initialHour = dailyReviewHour,
-            initialMinute = dailyReviewMinute,
-            onDismiss = { showDailyReviewTimeDialog = false },
-            onConfirm = { hour, minute ->
-                updateCurrentUserSettings {
-                    it.copy(
-                        dailyReviewReminderHour = hour,
-                        dailyReviewReminderMinute = minute
-                    )
-                }
-                DailyReviewReminderScheduler.scheduleNext(context, hour, minute)
-                showDailyReviewTimeDialog = false
-            }
         )
     }
 
@@ -723,54 +556,6 @@ private fun SettingsTopBar(onClose: () -> Unit) {
 }
 
 @Composable
-private fun DailyReviewTimeDialog(
-    initialHour: Int,
-    initialMinute: Int,
-    onDismiss: () -> Unit,
-    onConfirm: (Int, Int) -> Unit
-) {
-    val presets = listOf(
-        8 to 0,
-        12 to 0,
-        18 to 0,
-        20 to 0,
-        21 to 0,
-        22 to 0,
-        23 to 0
-    )
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Color.White,
-        title = { Text(R.string.daily_review_reminder_time.string) },
-        text = {
-            LazyColumn {
-                presets.forEach { (hour, minute) ->
-                    item {
-                        TextButton(
-                            onClick = { onConfirm(hour, minute) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = String.format(java.util.Locale.getDefault(), "%02d:%02d", hour, minute),
-                                color = if (hour == initialHour && minute == initialMinute) {
-                                    SettingGreen
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text(R.string.cancel.string) }
-        }
-    )
-}
-
-@Composable
 private fun AiSettingsDialog(
     onDismiss: () -> Unit,
 ) {
@@ -831,11 +616,3 @@ private fun AiSettingsDialog(
         }
     )
 }
-
-private val MemoEditGesture.titleResource: Int
-    get() = when (this) {
-        MemoEditGesture.NONE -> R.string.edit_gesture_none
-        MemoEditGesture.SINGLE -> R.string.edit_gesture_single
-        MemoEditGesture.DOUBLE -> R.string.edit_gesture_double
-        MemoEditGesture.LONG -> R.string.edit_gesture_long
-    }

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.skydoves.sandwich.ApiResponse
 import kotlinx.coroutines.launch
+import me.mudkip.moememos.ext.settingsDataStore
 import me.mudkip.moememos.R
 import me.mudkip.moememos.MoeMemosFileProvider
 import me.mudkip.moememos.data.local.entity.ResourceEntity
@@ -79,6 +80,8 @@ fun MemosHomePage(
 
     var syncAlert by remember { mutableStateOf<HomeSyncAlert?>(null) }
     val context = LocalContext.current
+    // 偏好设置里的两个首页开关：首页显示输入框 / 首页快捷入口
+    val appSettings by context.settingsDataStore.data.collectAsState(initial = me.mudkip.moememos.data.model.Settings())
 
     // 发笔记弹层。flomo 的入口是「底部弹层」而不是整屏编辑页：
     // 弹层只处理一句纯文本 + 图片/视频/附件（工具条四个入口）。
@@ -187,39 +190,43 @@ fun MemosHomePage(
                     // flomo 顶栏右侧只有一枚搜索。这里也不放同步按钮：
                     // 同步仍然可用（下拉刷新 + 详情页），但不在标题行抢位置。
                 )
-                FlomoFeatureBar(
-                    entries = entries,
-                    onEntryClick = { index ->
-                        when (index) {
-                            0 -> navController.navigate(RouteName.AI_INSIGHT)
-                            1 -> {
-                                FlomoReviewMarks.markReviewedToday(context)
-                                navController.navigate(RouteName.DAILY_REVIEW)
+                if (appSettings.homeShowShortcuts) {
+                    FlomoFeatureBar(
+                        entries = entries,
+                        onEntryClick = { index ->
+                            when (index) {
+                                0 -> navController.navigate(RouteName.AI_INSIGHT)
+                                1 -> {
+                                    FlomoReviewMarks.markReviewedToday(context)
+                                    navController.navigate(RouteName.DAILY_REVIEW)
+                                }
+                                else -> navController.navigate(RouteName.RANDOM_WALK)
                             }
-                            else -> navController.navigate(RouteName.RANDOM_WALK)
                         }
-                    }
-                )
+                    )
+                }
             }
         },
 
         // 点胶囊 → 发笔记弹层；左侧「+」→ 拍照/相册/视频/文件；
         // 麦克风（或长按胶囊）→ 本机录音；最右边那颗圆点是拇指位的同一弹层入口。
         bottomBar = {
-            FlomoComposerBar(
-                hint = R.string.composer_hint_home.string,
-                onOpen = { showComposer = true },
-                onAdd = { showAttachSheet = true },
-                onMic = { showVoice = true },
-                onQuick = { navController.navigate(RouteName.AI_INSIGHT) },
-            )
+            if (appSettings.homeShowInputBar) {
+                FlomoComposerBar(
+                    hint = R.string.composer_hint_home.string,
+                    onOpen = { showComposer = true },
+                    onAdd = { showAttachSheet = true },
+                    onMic = { showVoice = true },
+                    onQuick = { navController.navigate(RouteName.AI_INSIGHT) },
+                )
+            }
         },
 
         content = { innerPadding ->
             MemosList(
                 lazyListState = listState,
                 contentPadding = innerPadding,
-                additionalBottomPadding = MemoListComposerAvoidancePadding,
+                additionalBottomPadding = if (appSettings.homeShowInputBar) MemoListComposerAvoidancePadding else 0.dp,
                 typeFilter = SearchTypeFilter.ALL,
                 // flomo 卡片自带时间戳，列表里没有「今天 / 昨天」分隔条
                 showDayHeaders = false,

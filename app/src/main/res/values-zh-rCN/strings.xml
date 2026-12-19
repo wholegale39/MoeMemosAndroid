@@ -229,4 +229,13 @@
     <string name="setting_footer_2">笔记只保存在你自己的服务器</string>
     <string name="setting_footer_3" translatable="false">MoeMemos · 开源的 Memos 客户端</string>
     <string name="setting_local_only">仅保存在此设备</string>
+
+    <!-- 偏好设置子页（对齐 flomo 5.7.1 PreferenceSettingActivity） -->
+    <string name="pref_font_size">字体大小</string>
+    <string name="pref_font_standard">标准</string>
+    <string name="pref_font_large">大</string>
+    <string name="pref_font_xlarge">特大</string>
+    <string name="pref_home_input_bar">首页显示输入框</string>
+    <string name="pref_home_shortcuts">首页快捷入口</string>
+    <string name="archive_empty_hint">在笔记右上角「…」菜单里点「归档」，笔记会收进这里，不再混在首页列表里。</string>
 </resources>

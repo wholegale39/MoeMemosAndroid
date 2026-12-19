@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -27,7 +28,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import me.mudkip.moememos.MainActivity
+import me.mudkip.moememos.data.model.Settings
 import me.mudkip.moememos.data.model.ShareContent
+import me.mudkip.moememos.ext.settingsDataStore
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ui.page.account.AccountPage
 import me.mudkip.moememos.ui.page.account.AddAccountPage
@@ -47,6 +50,7 @@ import me.mudkip.moememos.ui.page.memos.MemoGraphPage
 import me.mudkip.moememos.ui.page.memos.RandomWalkPage
 import me.mudkip.moememos.ui.page.memos.TrashPage
 import me.mudkip.moememos.ui.page.resource.ResourceListPage
+import me.mudkip.moememos.ui.page.settings.PreferencesPage
 import me.mudkip.moememos.ui.page.settings.SettingsPage
 import me.mudkip.moememos.ui.page.widget.WidgetGalleryPage
 import me.mudkip.moememos.ui.theme.MoeMemosTheme
@@ -58,9 +62,10 @@ fun Navigation() {
     val userStateViewModel = LocalUserState.current
     val context = LocalContext.current
     var shareContent by remember { mutableStateOf<ShareContent?>(null) }
+    val appSettings by context.settingsDataStore.data.collectAsState(initial = Settings())
 
     CompositionLocalProvider(LocalRootNavController provides navController) {
-        MoeMemosTheme {
+        MoeMemosTheme(bodyFontScale = appSettings.memoFontScale) {
             NavHost(
                 // 之前这里是 surface（纯白）。页面本身是 #F9F9F9，转场的那一瞬间
                 // 底层 NavHost 会透出白色，切页时闪一下。
@@ -82,6 +87,10 @@ fun Navigation() {
 
                 composable(RouteName.SETTINGS) {
                     SettingsPage(navController = navController)
+                }
+
+                composable(RouteName.PREFERENCES) {
+                    PreferencesPage(navController = navController)
                 }
 
                 composable(RouteName.ADD_ACCOUNT) {

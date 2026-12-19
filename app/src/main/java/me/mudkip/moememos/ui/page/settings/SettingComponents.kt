@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.mudkip.moememos.R
@@ -66,6 +67,7 @@ internal fun SettingRow(
     titleColor: Color = SettingInk,
     iconTint: Color = SettingInk,
     trailingText: String? = null,
+    trailingTextSize: TextUnit = 12.sp,
     trailingContent: (@Composable () -> Unit)? = null,
     showChevron: Boolean = true,
     enabled: Boolean = true,
@@ -121,7 +123,7 @@ internal fun SettingRow(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = trailingText,
-                fontSize = 12.sp,
+                fontSize = trailingTextSize,
                 color = SettingSub,
                 maxLines = 1
             )
