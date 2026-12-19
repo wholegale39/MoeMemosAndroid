@@ -498,4 +498,18 @@
     <string name="login_terms_body">MoeMemos is an open-source client for Memos.\n\nYou connect to a Memos service that you deploy yourself or are authorized to use, using its server address and an Access Token. Your account, memos and attachments stay on that server; this app does not provide hosted accounts, password recovery or other hosted services.\n\nPlease keep your server address and Access Token safe and do not share them with others.</string>
     <string name="login_token_help_body">1. Open your Memos server in a browser and sign in.\n2. Go to Settings → Access Tokens.\n3. Create a new token (any name will do), then copy it into the Access Token field above.\n\nTip: choosing a token that never expires saves you from logging in again later.</string>
     <string name="login_privacy_body">This app does not collect or upload your personal information.\n\nYour server address, Access Token and account label are stored only on this device and are used only to connect to your Memos server; memo content is transmitted only between you and the server you enter.\n\nPhotos, voice clips and other attachments are synced to your own server only when you choose to add them.</string>
+
+    <!-- 设置页（对齐 flomo 5.7.1 设置界面） -->
+    <string name="setting_manage_account">Manage account</string>
+    <string name="setting_shortcut_stats">Stats</string>
+    <string name="setting_shortcut_widgets">Widgets</string>
+    <string name="setting_web">Web version</string>
+    <string name="setting_help_feedback">Help &amp; feedback</string>
+    <string name="setting_check_update">Check for updates</string>
+    <string name="setting_add_account">Add account</string>
+    <string name="setting_sign_out_message">After signing out you will need to enter the access token again to sign back in.</string>
+    <string name="setting_footer_1">We never sell your data or show ads</string>
+    <string name="setting_footer_2">Your memos stay on your own server</string>
+    <string name="setting_footer_3" translatable="false">MoeMemos · an open-source Memos client</string>
+    <string name="setting_local_only">Stored on this device only</string>
 </resources>

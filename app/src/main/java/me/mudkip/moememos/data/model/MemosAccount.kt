@@ -20,6 +20,10 @@ fun MemosAccount.displayTitle(): String {
     if (label.isNotEmpty()) return label
     val n = name.trim()
     if (n.isNotEmpty()) return n
+    // 没填备注、服务器也没回昵称时，用 remoteIdentifier（如 users/wch）的最后一段兜底，
+    // 设置页资料卡就能像 flomo 一样显示用户名而不是域名。
+    val remote = remoteIdentifier.trim().trimEnd('/').substringAfterLast('/')
+    if (remote.isNotEmpty() && remote != "users") return remote
     val h = host.trim()
     if (h.isEmpty()) return ""
     return try {

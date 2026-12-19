@@ -4,38 +4,44 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.outlined.Source
-import androidx.compose.material.icons.outlined.Web
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -43,15 +49,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.mudkip.moememos.R
 import me.mudkip.moememos.data.model.Account
@@ -75,7 +88,6 @@ import me.mudkip.moememos.viewmodel.LocalUserState
 fun SettingsPage(
     navController: NavHostController
 ) {
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val userStateViewModel = LocalUserState.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val context = LocalContext.current
@@ -90,6 +102,14 @@ fun SettingsPage(
     var showEditGestureDialog by remember { mutableStateOf(false) }
     var showAiSettingsDialog by remember { mutableStateOf(false) }
     var showDailyReviewTimeDialog by remember { mutableStateOf(false) }
+    var showSignOutDialog by remember { mutableStateOf(false) }
+
+    // 版本号照 flomo 设置页最后一行那样写在「检查更新」右侧
+    val versionName = remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull().orEmpty()
+    }
 
     fun setAppLockEnabled(enabled: Boolean) {
         if (enabled && !appLockSupported) {
@@ -104,6 +124,7 @@ fun SettingsPage(
             }
         }
     }
+
     val currentEditGesture = settings.usersList
         .firstOrNull { it.accountKey == settings.currentUser }
         ?.settings
@@ -153,257 +174,383 @@ fun SettingsPage(
         }
     }
 
+    val switchColors = SwitchDefaults.colors(
+        checkedThumbColor = Color.White,
+        checkedTrackColor = SettingGreen,
+        checkedBorderColor = Color.Transparent,
+        uncheckedThumbColor = Color.White,
+        uncheckedTrackColor = Color(0xFFE3E3E3),
+        uncheckedBorderColor = Color.Transparent,
+    )
+
     Scaffold(
-        modifier = Modifier
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = SettingBg,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            LargeTopAppBar(
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.background,
-                scrolledContainerColor = MaterialTheme.colorScheme.background
-            ),
-                title = { Text(text = R.string.settings.string) },
-                navigationIcon = {
-                    IconButton(onClick = {
-                        navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
-                    }) {
-                        Icon(painter = painterResource(R.drawable.flomo_ic_common_title_back), contentDescription = R.string.back.string)
-                    }
-                },
-                scrollBehavior = scrollBehavior
-            )
+            SettingsTopBar(onClose = {
+                navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
+            })
         }
     ) { innerPadding ->
-        LazyColumn(contentPadding = innerPadding) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .navigationBarsPadding(),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // 1) 账号资料卡：名字 + 服务器地址 + 右侧绿色胶囊
             item {
-                SettingSectionLabel(R.string.accounts.string)
-            }
-
-            accounts.forEach { account ->
-                when (account) {
-                    is Account.MemosV0 -> item {
-                        SettingItem(
-                            icon = MemosIcon,
-                            text = account.info.displayTitle(),
-                            subtitle = account.info.host,
-                            large = true,
-                            trailingIcon = {
-                                if (currentAccount?.accountKey() == account.accountKey()) {
-                                    Icon(Icons.Outlined.Check,
-                                        contentDescription = R.string.selected.string,
-                                        modifier = Modifier.padding(start = 16.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                        }) {
-                            navController.navigate("${RouteName.ACCOUNT}?accountKey=${account.accountKey()}")
-                        }
+                SettingCard {
+                    val name = when (val account = currentAccount) {
+                        is Account.MemosV0 -> account.info.displayTitle()
+                        is Account.MemosV1 -> account.info.displayTitle()
+                        is Account.Local -> R.string.local_account.string
+                        null -> R.string.moe_memos.string
                     }
-                    is Account.MemosV1 -> item {
-                        SettingItem(
-                            icon = MemosIcon,
-                            text = account.info.displayTitle(),
-                            subtitle = account.info.host,
-                            large = true,
-                            trailingIcon = {
-                                if (currentAccount?.accountKey() == account.accountKey()) {
-                                    Icon(Icons.Outlined.Check,
-                                        contentDescription = R.string.selected.string,
-                                        modifier = Modifier.padding(start = 16.dp),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                        }) {
-                            navController.navigate("${RouteName.ACCOUNT}?accountKey=${account.accountKey()}")
-                        }
+                    val subtitle = when (val account = currentAccount) {
+                        is Account.MemosV0 -> account.info.host
+                        is Account.MemosV1 -> account.info.host
+                        is Account.Local -> R.string.setting_local_only.string
+                        null -> ""
                     }
-                    is Account.Local -> item {
-                        SettingItem(icon = Icons.Outlined.Home, text = R.string.local_account.string, trailingIcon = {
-                            if (currentAccount?.accountKey() == account.accountKey()) {
-                                Icon(Icons.Outlined.Check,
-                                    contentDescription = R.string.selected.string,
-                                    modifier = Modifier.padding(start = 16.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    val pillText = if (currentAccount == null) {
+                        R.string.setting_add_account.string
+                    } else {
+                        R.string.setting_manage_account.string
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(70.dp)
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = name,
+                                fontSize = 17.sp,
+                                lineHeight = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SettingInk,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (subtitle.isNotBlank()) {
+                                Text(
+                                    text = subtitle,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    color = SettingHint,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                        }) {
-                            navController.navigate("${RouteName.ACCOUNT}?accountKey=${account.accountKey()}")
                         }
-                    }
-                }
-            }
-
-            item {
-                SettingItem(icon = Icons.Outlined.PersonAdd, text = R.string.add_account.string) {
-                    navController.navigate(RouteName.ADD_ACCOUNT)
-                }
-            }
-
-            item {
-                SettingSectionLabel(R.string.preferences.string)
-            }
-
-            item {
-                SettingItem(
-                    icon = Icons.Outlined.Edit,
-                    text = R.string.edit_gesture.string,
-                    trailingIcon = {
-                        Text(
-                            text = currentEditGesture.titleResource.string,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                ) {
-                    showEditGestureDialog = true
-                }
-            }
-
-            item {
-                SettingItem(
-                    icon = Icons.Outlined.Notifications,
-                    text = R.string.daily_review_reminder.string,
-                    subtitle = R.string.daily_review_reminder_summary.string,
-                    trailingIcon = {
-                        Switch(
-                            checked = dailyReviewEnabled,
-                            onCheckedChange = null,
-                        )
-                    }
-                ) {
-                    if (dailyReviewEnabled) {
-                        setDailyReviewReminderEnabled(false)
-                    } else {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        } else {
-                            setDailyReviewReminderEnabled(true)
-                        }
-                    }
-                }
-            }
-
-            if (dailyReviewEnabled) {
-                item {
-                    SettingItem(
-                        icon = Icons.Outlined.Notifications,
-                        text = R.string.daily_review_reminder_time.string,
-                        trailingIcon = {
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Box(
+                            modifier = Modifier
+                                .height(34.dp)
+                                .clip(RoundedCornerShape(17.dp))
+                                .background(SettingGreen)
+                                .clickable {
+                                    val account = currentAccount
+                                    if (account == null) {
+                                        navController.navigate(RouteName.ADD_ACCOUNT)
+                                    } else {
+                                        navController.navigate("${RouteName.ACCOUNT}?accountKey=${account.accountKey()}")
+                                    }
+                                }
+                                .padding(horizontal = 13.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
-                                text = String.format(
-                                    java.util.Locale.getDefault(),
-                                    "%02d:%02d",
-                                    dailyReviewHour,
-                                    dailyReviewMinute
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = pillText,
+                                color = Color.White,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1
                             )
                         }
+                    }
+                }
+            }
+
+            // 2) 四宫格快捷入口：图标 24dp + 14sp 标签，四列等宽
+            item {
+                SettingCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        showDailyReviewTimeDialog = true
-                    }
-                }
-            }
-
-            item {
-                SettingItem(
-                    icon = Icons.Outlined.AutoAwesome,
-                    text = R.string.ai_settings.string,
-                    subtitle = R.string.ai_settings_summary.string,
-                ) {
-                    showAiSettingsDialog = true
-                }
-            }
-
-            item {
-                SettingSectionLabel(R.string.security.string)
-            }
-
-            item {
-                val appLockToggleEnabled = appLockSupported || settings.appLockEnabled
-                SettingItem(
-                    icon = Icons.Outlined.Lock,
-                    text = R.string.app_lock.string,
-                    subtitle = if (appLockSupported) {
-                        R.string.app_lock_summary.string
-                    } else {
-                        R.string.app_lock_unavailable_short.string
-                    },
-                    trailingIcon = {
-                        Switch(
-                            checked = settings.appLockEnabled,
-                            onCheckedChange = null,
-                            enabled = appLockToggleEnabled,
+                        SettingShortcut(
+                            iconRes = R.drawable.flomo_ic_setting_stat,
+                            label = R.string.setting_shortcut_stats.string,
+                            onClick = { navController.navigate(RouteName.STATS) },
+                            modifier = Modifier.weight(1f)
                         )
-                    },
-                    enabled = appLockToggleEnabled,
-                ) {
-                    setAppLockEnabled(!settings.appLockEnabled)
-                }
-            }
-
-            // 原来挂在侧边栏底部「更多」里的本站入口，挪到这里；
-            // 侧边栏底部只保留 flomo 的「回收站 / 帮助中心」。
-            item {
-                SettingSectionLabel(R.string.settings_section_more.string)
-            }
-
-            item {
-                SettingItem(icon = Icons.Outlined.BarChart, text = R.string.stats.string) {
-                    navController.navigate(RouteName.STATS)
-                }
-            }
-
-            item {
-                SettingItem(icon = Icons.Outlined.CalendarMonth, text = R.string.archive_browse.string) {
-                    navController.navigate(RouteName.ARCHIVE_BROWSE)
-                }
-            }
-
-            item {
-                SettingItem(icon = Icons.Outlined.Archive, text = R.string.archived.string) {
-                    navController.navigate(RouteName.ARCHIVED)
-                }
-            }
-
-            item {
-                SettingItem(icon = Icons.Outlined.Folder, text = R.string.resources.string) {
-                    navController.navigate(RouteName.RESOURCE)
-                }
-            }
-
-            if (currentAccount !is Account.Local) {
-                item {
-                    SettingItem(icon = Icons.Outlined.Explore, text = R.string.explore.string) {
-                        navController.navigate(RouteName.EXPLORE)
+                        SettingShortcut(
+                            iconRes = R.drawable.flomo_icon_cognitive_map,
+                            label = R.string.drawer_cognitive_map.string,
+                            onClick = { navController.navigate(RouteName.MEMO_GRAPH) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        SettingShortcut(
+                            iconRes = R.drawable.flomo_ic_setting_widgets,
+                            label = R.string.setting_shortcut_widgets.string,
+                            onClick = { navController.navigate(RouteName.WIDGET_GALLERY) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        SettingShortcut(
+                            iconRes = R.drawable.flomo_ic_lucide_trash_2,
+                            label = R.string.trash.string,
+                            onClick = { navController.navigate(RouteName.TRASH) },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
 
+            // 3) 账号：每个账号一行，当前账号带绿色对勾；最后一行添加账号
             item {
-                SettingSectionLabel(R.string.about.string)
-            }
-
-            item {
-                SettingItem(icon = Icons.Outlined.Web, text = R.string.website.string) {
-                    uriHandler.openUri("https://memos.moe")
+                SettingCard {
+                    accounts.forEach { account ->
+                        val isCurrent = currentAccount?.accountKey() == account.accountKey()
+                        SettingRow(
+                            title = when (account) {
+                                is Account.MemosV0 -> account.info.displayTitle()
+                                is Account.MemosV1 -> account.info.displayTitle()
+                                is Account.Local -> R.string.local_account.string
+                            },
+                            subtitle = when (account) {
+                                is Account.MemosV0 -> account.info.host
+                                is Account.MemosV1 -> account.info.host
+                                is Account.Local -> null
+                            },
+                            icon = if (account is Account.Local) Icons.Filled.Home else null,
+                            iconRes = if (account is Account.Local) null else R.drawable.flomo_ic_setting_account,
+                            trailingContent = if (isCurrent) {
+                                {
+                                    Icon(
+                                        painter = painterResource(R.drawable.flomo_ic_login_check),
+                                        contentDescription = R.string.selected.string,
+                                        modifier = Modifier.size(14.dp),
+                                        tint = SettingGreen
+                                    )
+                                }
+                            } else {
+                                null
+                            },
+                            showChevron = !isCurrent,
+                            onClick = {
+                                navController.navigate("${RouteName.ACCOUNT}?accountKey=${account.accountKey()}")
+                            }
+                        )
+                    }
+                    SettingRow(
+                        title = R.string.setting_add_account.string,
+                        iconRes = R.drawable.flomo_ic_setting_account,
+                        onClick = { navController.navigate(RouteName.ADD_ACCOUNT) }
+                    )
                 }
             }
 
+            // 4) 偏好设置：编辑手势 / 每日回顾提醒（+提醒时间）/ AI 设置 / 应用锁
             item {
-                SettingItem(icon = Icons.Outlined.Lock, text = R.string.privacy_policy.string) {
-                    uriHandler.openUri("https://memos.moe/privacy")
+                SettingCard {
+                    SettingRow(
+                        title = R.string.edit_gesture.string,
+                        iconRes = R.drawable.flomo_ic_setting_setting,
+                        trailingText = currentEditGesture.titleResource.string,
+                        onClick = { showEditGestureDialog = true }
+                    )
+                    SettingRow(
+                        title = R.string.daily_review_reminder.string,
+                        subtitle = R.string.daily_review_reminder_summary.string,
+                        iconRes = R.drawable.flomo_icon_review,
+                        trailingContent = {
+                            Switch(
+                                checked = dailyReviewEnabled,
+                                onCheckedChange = null,
+                                colors = switchColors
+                            )
+                        },
+                        showChevron = false,
+                        onClick = {
+                            if (dailyReviewEnabled) {
+                                setDailyReviewReminderEnabled(false)
+                            } else {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    setDailyReviewReminderEnabled(true)
+                                }
+                            }
+                        }
+                    )
+                    if (dailyReviewEnabled) {
+                        SettingRow(
+                            title = R.string.daily_review_reminder_time.string,
+                            iconRes = R.drawable.flomo_ic_clock_16,
+                            trailingText = String.format(
+                                java.util.Locale.getDefault(),
+                                "%02d:%02d",
+                                dailyReviewHour,
+                                dailyReviewMinute
+                            ),
+                            onClick = { showDailyReviewTimeDialog = true }
+                        )
+                    }
+                    SettingRow(
+                        title = R.string.ai_settings.string,
+                        iconRes = R.drawable.flomo_ic_setting_ai,
+                        onClick = { showAiSettingsDialog = true }
+                    )
+                    val appLockToggleEnabled = appLockSupported || settings.appLockEnabled
+                    SettingRow(
+                        title = R.string.app_lock.string,
+                        subtitle = if (appLockSupported) {
+                            R.string.app_lock_summary.string
+                        } else {
+                            R.string.app_lock_unavailable_short.string
+                        },
+                        icon = Icons.Filled.Lock,
+                        trailingContent = {
+                            Switch(
+                                checked = settings.appLockEnabled,
+                                onCheckedChange = null,
+                                enabled = appLockToggleEnabled,
+                                colors = switchColors
+                            )
+                        },
+                        showChevron = false,
+                        enabled = appLockToggleEnabled,
+                        onClick = { setAppLockEnabled(!settings.appLockEnabled) }
+                    )
                 }
             }
 
+            // 5) 更多功能：按月归档 / 归档 / 资源 / 发现
             item {
-                SettingItem(icon = Icons.Outlined.Source, text = R.string.acknowledgements.string) {
-                    uriHandler.openUri("https://memos.moe/android-acknowledgements")
+                SettingCard {
+                    SettingRow(
+                        title = R.string.archive_browse.string,
+                        icon = Icons.Filled.CalendarMonth,
+                        onClick = { navController.navigate(RouteName.ARCHIVE_BROWSE) }
+                    )
+                    SettingRow(
+                        title = R.string.archived.string,
+                        icon = Icons.Filled.Archive,
+                        onClick = { navController.navigate(RouteName.ARCHIVED) }
+                    )
+                    SettingRow(
+                        title = R.string.resources.string,
+                        icon = Icons.Filled.Folder,
+                        onClick = { navController.navigate(RouteName.RESOURCE) }
+                    )
+                    if (currentAccount !is Account.Local) {
+                        SettingRow(
+                            title = R.string.explore.string,
+                            icon = Icons.Filled.Explore,
+                            onClick = { navController.navigate(RouteName.EXPLORE) }
+                        )
+                    }
                 }
             }
 
+            // 6) 网页版 / 帮助与反馈 / 官网 / 隐私政策 / 致谢 / 检查更新（右侧显示版本号）
             item {
-                SettingItem(icon = Icons.Outlined.BugReport, text = R.string.report_an_issue.string) {
-                    uriHandler.openUri("https://github.com/mudkipme/MoeMemosAndroid/issues")
+                SettingCard {
+                    val hostUrl = when (val account = currentAccount) {
+                        is Account.MemosV0 -> account.info.host
+                        is Account.MemosV1 -> account.info.host
+                        else -> null
+                    }
+                    if (!hostUrl.isNullOrBlank()) {
+                        SettingRow(
+                            title = R.string.setting_web.string,
+                            iconRes = R.drawable.flomo_ic_setting_web,
+                            onClick = { uriHandler.openUri(hostUrl) }
+                        )
+                    }
+                    SettingRow(
+                        title = R.string.setting_help_feedback.string,
+                        iconRes = R.drawable.flomo_ic_setting_feedback,
+                        onClick = {
+                            uriHandler.openUri("https://github.com/mudkipme/MoeMemosAndroid/issues")
+                        }
+                    )
+                    SettingRow(
+                        title = R.string.website.string,
+                        iconRes = R.drawable.flomo_ic_setting_guide,
+                        onClick = { uriHandler.openUri("https://memos.moe") }
+                    )
+                    SettingRow(
+                        title = R.string.privacy_policy.string,
+                        iconRes = R.drawable.flomo_ic_setting_lock,
+                        onClick = { uriHandler.openUri("https://memos.moe/privacy") }
+                    )
+                    SettingRow(
+                        title = R.string.acknowledgements.string,
+                        icon = Icons.Outlined.Source,
+                        onClick = { uriHandler.openUri("https://memos.moe/android-acknowledgements") }
+                    )
+                    SettingRow(
+                        title = R.string.setting_check_update.string,
+                        iconRes = R.drawable.flomo_ic_setting_check_update,
+                        trailingText = if (versionName.isNotBlank()) "v$versionName" else null,
+                        showChevron = false,
+                        enabled = false
+                    )
+                }
+            }
+
+            // 7) 退出登录（珊瑚红 #E47571）
+            if (currentAccount != null) {
+                item {
+                    SettingCard {
+                        SettingRow(
+                            title = R.string.sign_out.string,
+                            iconRes = R.drawable.flomo_ic_setting_logout,
+                            titleColor = SettingRed,
+                            iconTint = SettingRed,
+                            showChevron = false,
+                            onClick = { showSignOutDialog = true }
+                        )
+                    }
+                }
+            }
+
+            // 页脚：flomo 同款三行居中灰字
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 9.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = R.string.setting_footer_1.string,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        color = SettingSub
+                    )
+                    Text(
+                        text = R.string.setting_footer_2.string,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        color = SettingSub
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = R.string.setting_footer_3.string,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        color = SettingSub
+                    )
                 }
             }
         }
@@ -412,6 +559,7 @@ fun SettingsPage(
     if (showEditGestureDialog) {
         AlertDialog(
             onDismissRequest = { showEditGestureDialog = false },
+            containerColor = Color.White,
             title = { Text(R.string.edit_gesture.string) },
             text = {
                 LazyColumn {
@@ -442,7 +590,7 @@ fun SettingsPage(
                             Text(
                                 text = gesture.titleResource.string,
                                 color = if (gesture == currentEditGesture) {
-                                    MaterialTheme.colorScheme.primary
+                                    SettingGreen
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
                                 },
@@ -483,6 +631,95 @@ fun SettingsPage(
             }
         )
     }
+
+    if (showSignOutDialog) {
+        AlertDialog(
+            onDismissRequest = { showSignOutDialog = false },
+            containerColor = Color.White,
+            title = {
+                Text(
+                    text = R.string.sign_out.string,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = SettingInk
+                )
+            },
+            text = {
+                Text(
+                    text = R.string.setting_sign_out_message.string,
+                    fontSize = 14.sp,
+                    lineHeight = 22.sp,
+                    color = Color(0xFF555555)
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showSignOutDialog = false
+                    val key = currentAccount?.accountKey() ?: return@TextButton
+                    scope.launch {
+                        userStateViewModel.logout(key)
+                        if (userStateViewModel.currentAccount.first() == null) {
+                            navController.navigate(RouteName.ADD_ACCOUNT) {
+                                popUpTo(navController.graph.id) {
+                                    inclusive = true
+                                }
+                                launchSingleTop = true
+                            }
+                        } else {
+                            navController.popBackStackIfLifecycleIsResumed(lifecycleOwner)
+                        }
+                    }
+                }) {
+                    Text(
+                        text = R.string.sign_out.string,
+                        color = SettingRed,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSignOutDialog = false }) {
+                    Text(R.string.cancel.string)
+                }
+            }
+        )
+    }
+}
+
+/** flomo 设置页顶栏：左上角小 × + 「设置」16sp 粗体，整条高 44dp、底色 #F9F9F9。 */
+@Composable
+private fun SettingsTopBar(onClose: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(SettingBg)
+            .statusBarsPadding()
+            .height(44.dp)
+            .padding(start = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onClose),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.flomo_ic_login_close),
+                contentDescription = R.string.close.string,
+                modifier = Modifier.size(18.dp),
+                tint = SettingInk
+            )
+        }
+        Spacer(modifier = Modifier.width(4.dp))
+        Text(
+            text = R.string.settings.string,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = SettingInk
+        )
+    }
 }
 
 @Composable
@@ -503,6 +740,7 @@ private fun DailyReviewTimeDialog(
     )
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
         title = { Text(R.string.daily_review_reminder_time.string) },
         text = {
             LazyColumn {
@@ -515,7 +753,7 @@ private fun DailyReviewTimeDialog(
                             Text(
                                 text = String.format(java.util.Locale.getDefault(), "%02d:%02d", hour, minute),
                                 color = if (hour == initialHour && minute == initialMinute) {
-                                    MaterialTheme.colorScheme.primary
+                                    SettingGreen
                                 } else {
                                     MaterialTheme.colorScheme.onSurface
                                 },
@@ -546,9 +784,10 @@ private fun AiSettingsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
         title = { Text(R.string.ai_settings.string) },
         text = {
-            androidx.compose.foundation.layout.Column {
+            Column {
                 Text(
                     R.string.ai_settings_summary.string,
                     style = MaterialTheme.typography.bodySmall,
@@ -567,7 +806,7 @@ private fun AiSettingsDialog(
                     onValueChange = { apiKey = it },
                     label = { Text(R.string.ai_settings_api_key.string) },
                     singleLine = true,
-                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 )
                 OutlinedTextField(
@@ -585,7 +824,7 @@ private fun AiSettingsDialog(
                     storage.update(endpoint, apiKey, model)
                     onDismiss()
                 }
-            }) { Text(R.string.confirm.string) }
+            }) { Text(R.string.confirm.string, color = SettingGreen) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(R.string.cancel.string) }

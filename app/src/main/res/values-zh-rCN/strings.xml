@@ -215,4 +215,18 @@
     <string name="login_terms_body">本应用是 MoeMemos，一个开源的 Memos 客户端。\n\n你通过服务器地址和访问令牌（Access Token）连接自己部署或有权使用的 Memos 服务。你的账号、笔记与附件都保存在该服务里，本应用不提供账号注册、找回密码等托管服务。\n\n请妥善保管服务器地址与访问令牌，不要分享给他人。</string>
     <string name="login_token_help_body">1. 在浏览器打开你的 Memos 服务器并登录\n2. 进入「设置 → 访问令牌（Access Tokens）」\n3. 新建访问令牌（名称随意），复制后粘贴到上方的 Access Token 输入框\n\n提示：建议选择「永不过期」的令牌，免得过一段时间要重新登录。</string>
     <string name="login_privacy_body">本应用不收集、不上传你的个人信息。\n\n你的服务器地址、访问令牌和账户名称只保存在本机，仅用于连接你的 Memos 服务；笔记内容只在你与所填写的服务器之间传输。\n\n图片、语音等附件只在你主动添加时同步到你自己的服务器。</string>
+
+    <!-- 设置页（对齐 flomo 5.7.1 设置界面） -->
+    <string name="setting_manage_account">账号管理</string>
+    <string name="setting_shortcut_stats">记录统计</string>
+    <string name="setting_shortcut_widgets">小部件</string>
+    <string name="setting_web">网页版</string>
+    <string name="setting_help_feedback">帮助与反馈</string>
+    <string name="setting_check_update">检查更新</string>
+    <string name="setting_add_account">添加账号</string>
+    <string name="setting_sign_out_message">退出后需要重新输入访问令牌才能登录该账号。</string>
+    <string name="setting_footer_1">我们绝不会出售你的数据，也不会投放广告</string>
+    <string name="setting_footer_2">笔记只保存在你自己的服务器</string>
+    <string name="setting_footer_3" translatable="false">MoeMemos · 开源的 Memos 客户端</string>
+    <string name="setting_local_only">仅保存在此设备</string>
 </resources>
